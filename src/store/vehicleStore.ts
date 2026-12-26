@@ -1,0 +1,205 @@
+import { create } from 'zustand'
+import { DEFAULT_BODIES } from '../data/bodies'
+import { getCatalogPart } from '../data/catalog'
+import { PRESETS, cloneBuild } from '../data/presets'
+import { downloadJson, loadSavedBuilds, persistSavedBuilds } from '../storage/builds'
+import type {
+  AppMode,
+  BodyConfig,
+  BodyMaterial,
+  BodyStyle,
+  FlightMode,
+  PlacedPart,
+  SavedBuildMeta,
+  VehicleBuild,
+} from '../types'
+
+function uid(prefix: string): string {
+  return `${prefix}-${Math.random().toString(36).slice(2, 9)}`
+}
+
+function currentBuild(state: { buildName: string; body: BodyConfig; parts: PlacedPart[] }): VehicleBuild {
+  return {
+    version: 1,
+    name: state.buildName,
+    body: { ...state.body },
+    parts: state.parts.map((part) => ({
+      ...part,
+      position: [...part.position] as [number, number, number],
+      rotation: [...part.rotation] as [number, number, number],
+    })),
+  }
+}
+
+interface VehicleStore {
+  mode: AppMode
+  body: BodyConfig
+  parts: PlacedPart[]
+  selectedPartId: string | null
+  catalogId: string | null
+  mirror: boolean
+  showMarkers: boolean
+  buildName: string
+  saved: SavedBuildMeta[]
+  flightMode: FlightMode
+  cfdOpen: boolean
+  setMode: (mode: AppMode) => void
+  setBodyStyle: (style: BodyStyle) => void
+  patchBody: (patch: Partial<BodyConfig>) => void
+  setMaterial: (material: BodyMaterial) => void
+  setCatalogId: (id: string | null) => void
+  setMirror: (mirror: boolean) => void
+  setShowMarkers: (show: boolean) => void
+  selectPart: (id: string | null) => void
+  placePart: (catalogId: string, position: [number, number, number]) => void
+  updatePart: (id: string, patch: Partial<PlacedPart>) => void
+  deleteSelected: () => void
+  loadPreset: (id: string) => void
+  loadBuild: (build: VehicleBuild) => void
+  setBuildName: (name: string) => void
+  saveLocal: () => void
+  deleteSaved: (id: string) => void
+  exportJson: () => void
+  setFlightMode: (mode: FlightMode) => void
+  setCfdOpen: (open: boolean) => void
+  refreshSaved: () => void
+}
+
+const starter = cloneBuild(PRESETS[0].build)
+
+export const useVehicleStore = create<VehicleStore>((set, get) => ({
+  mode: 'garage',
+  body: starter.body,
+  parts: starter.parts,
+  selectedPartId: null,
+  catalogId: null,
+  mirror: true,
+  showMarkers: true,
+  buildName: starter.name,
+  saved: [],
+  flightMode: 'hover',
+  cfdOpen: false,
+  setMode: (mode) => set({ mode, catalogId: mode === 'test' ? null : get().catalogId }),
+  setBodyStyle: (style) =>
+    set({
+      body: { ...DEFAULT_BODIES[style], material: get().body.material },
+    }),
+  patchBody: (patch) => set({ body: { ...get().body, ...patch } }),
+  setMaterial: (material) => set({ body: { ...get().body, material } }),
+  setCatalogId: (id) => set({ catalogId: id, selectedPartId: id ? null : get().selectedPartId }),
+  setMirror: (mirror) => set({ mirror }),
+  setShowMarkers: (showMarkers) => set({ showMarkers }),
+  selectPart: (selectedPartId) => set({ selectedPartId, catalogId: selectedPartId ? null : get().catalogId }),
+  placePart: (catalogId, position) => {
+    const catalog = getCatalogPart(catalogId)
+    const mirror = get().mirror && Math.abs(position[0]) > 0.08 && catalog.kind !== 'wing' && catalog.kind !== 'tail'
+    const group = mirror ? uid('mir') : undefined
+    const make = (pos: [number, number, number]): PlacedPart => ({
+      instanceId: uid(catalogId),
+      catalogId,
+      position: pos,
+      rotation: [0, 0, 0],
+      mirrorGroup: group,
+      spanM: catalog.kind === 'wing' ? catalog.defaultSpanM : undefined,
+      chordM: catalog.kind === 'wing' ? catalog.defaultChordM : undefined,
+      folded: catalog.foldable ? false : undefined,
+    })
+    const next = [make(position)]
+    if (mirror) next.push(make([-position[0], position[1], position[2]]))
+    set({
+      parts: [...get().parts, ...next],
+      selectedPartId: next[0].instanceId,
+      catalogId: null,
+    })
+  },
+  updatePart: (id, patch) => {
+    const parts = get().parts.map((part) => {
+      if (part.instanceId !== id) {
+        if (patch.spanM !== undefined || patch.chordM !== undefined || patch.folded !== undefined) {
+          const selected = get().parts.find((item) => item.instanceId === id)
+          if (selected && part.catalogId === selected.catalogId && getCatalogPart(part.catalogId).kind === 'wing') {
+            return { ...part, ...patch }
+          }
+        }
+        return part
+      }
+      return {
+        ...part,
+        ...patch,
+        position: patch.position ?? part.position,
+        rotation: patch.rotation ?? part.rotation,
+      }
+    })
+    const selected = parts.find((part) => part.instanceId === id)
+    if (selected?.mirrorGroup && patch.position) {
+      const mirrored = parts.map((part) =>
+        part.mirrorGroup === selected.mirrorGroup && part.instanceId !== id
+          ? {
+              ...part,
+              position: [-patch.position![0], patch.position![1], patch.position![2]] as [
+                number,
+                number,
+                number,
+              ],
+            }
+          : part,
+      )
+      set({ parts: mirrored })
+      return
+    }
+    set({ parts })
+  },
+  deleteSelected: () => {
+    const id = get().selectedPartId
+    if (!id) return
+    const target = get().parts.find((part) => part.instanceId === id)
+    set({
+      parts: get().parts.filter((part) =>
+        target?.mirrorGroup ? part.mirrorGroup !== target.mirrorGroup : part.instanceId !== id,
+      ),
+      selectedPartId: null,
+    })
+  },
+  loadPreset: (id) => {
+    const preset = PRESETS.find((item) => item.id === id)
+    if (!preset) return
+    const build = cloneBuild(preset.build)
+    set({
+      body: build.body,
+      parts: build.parts,
+      buildName: build.name,
+      selectedPartId: null,
+      catalogId: null,
+    })
+  },
+  loadBuild: (build) =>
+    set({
+      body: { ...build.body },
+      parts: cloneBuild(build).parts,
+      buildName: build.name,
+      selectedPartId: null,
+      catalogId: null,
+    }),
+  setBuildName: (buildName) => set({ buildName }),
+  saveLocal: () => {
+    const state = get()
+    const entry: SavedBuildMeta = {
+      id: uid('save'),
+      name: state.buildName,
+      savedAt: new Date().toISOString(),
+      build: currentBuild(state),
+    }
+    const saved = [entry, ...state.saved.filter((item) => item.name !== entry.name)].slice(0, 24)
+    persistSavedBuilds(saved)
+    set({ saved })
+  },
+  deleteSaved: (id) => {
+    const saved = get().saved.filter((item) => item.id !== id)
+    persistSavedBuilds(saved)
+    set({ saved })
+  },
+  exportJson: () => downloadJson(currentBuild(get())),
+  setFlightMode: (flightMode) => set({ flightMode }),
+  setCfdOpen: (cfdOpen) => set({ cfdOpen }),
+  refreshSaved: () => set({ saved: loadSavedBuilds() }),
+}))
