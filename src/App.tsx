@@ -103,7 +103,7 @@ export default function App() {
     <div className={`app ${store.mode}`}>
       <header className="topbar">
         <div className="brand">
-          <strong>SkyForge</strong>
+          <strong>AeroChassis</strong>
           <span>Flying Car & eVTOL Sandbox</span>
         </div>
         <div className="mode-switch">

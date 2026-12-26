@@ -1,6 +1,6 @@
 import type { SavedBuildMeta, VehicleBuild } from '../types'
 
-const KEY = 'skyforge-builds-v1'
+const KEY = 'aerochassis-builds-v1'
 
 function isBuild(value: unknown): value is VehicleBuild {
   if (!value || typeof value !== 'object') return false
@@ -29,7 +29,7 @@ export function downloadJson(build: VehicleBuild): void {
   const url = URL.createObjectURL(blob)
   const a = document.createElement('a')
   a.href = url
-  a.download = `${slug(build.name)}.skyforge.json`
+  a.download = `${slug(build.name)}.aerochassis.json`
   a.click()
   URL.revokeObjectURL(url)
 }
@@ -37,11 +37,11 @@ export function downloadJson(build: VehicleBuild): void {
 export function parseBuildJson(text: string): VehicleBuild {
   const parsed = JSON.parse(text) as unknown
   if (!isBuild(parsed)) {
-    throw new Error('This file is not a SkyForge build.')
+    throw new Error('This file is not an AeroChassis build.')
   }
   return parsed
 }
 
 export function slug(name: string): string {
-  return name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'skyforge-build'
+  return name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'aerochassis-build'
 }

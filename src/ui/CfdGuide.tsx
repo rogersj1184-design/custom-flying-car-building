@@ -13,7 +13,7 @@ export function CfdGuide() {
           and aligned with the nose on +Z.
         </p>
         <ol>
-          <li>In SkyForge, click Export STL and save the file.</li>
+          <li>In AeroChassis, click Export STL and save the file.</li>
           <li>
             SimScale: create a Fluid Dynamics project, upload the STL as the CAD/mesh geometry, wrap it
             in a far-field box, assign a velocity inlet at cruise speed, and read drag force to recover
@@ -24,7 +24,7 @@ export function CfdGuide() {
             snappyHexMesh to snap the body, then simpleFoam. Integrate forces with the forces function
             object.
           </li>
-          <li>Compare the CFD Cd with the live SkyForge estimate before freezing the outer mold line.</li>
+          <li>Compare the CFD Cd with the live AeroChassis estimate before freezing the outer mold line.</li>
         </ol>
         <button type="button" onClick={() => setCfdOpen(false)}>
           Close guide
