@@ -21,18 +21,17 @@ function halfExtents(part: PlacedPart, catalog: CatalogPart): [number, number, n
   let hy = 0.12
   let hz = 0.16
   if (catalog.kind === 'rotor' || catalog.kind === 'tiltrotor' || catalog.kind === 'turbine') {
-    const r = Math.max(0.18, catalog.diskDiameterM * 0.42)
-    hx = r
-    hy = 0.12
-    hz = r
+    hx = 0.2
+    hy = 0.16
+    hz = 0.2
   } else if (catalog.kind === 'edf') {
-    hx = 0.42
-    hy = 0.12
-    hz = 0.16
+    hx = 0.36
+    hy = 0.1
+    hz = 0.14
   } else if (catalog.kind === 'cruise' || catalog.kind === 'piston') {
-    hx = 0.22
-    hy = 0.2
-    hz = Math.max(0.28, catalog.diskDiameterM * 0.28)
+    hx = 0.2
+    hy = 0.18
+    hz = 0.28
   } else if (catalog.kind === 'wheel') {
     hx = 0.1
     hy = 0.32
@@ -157,6 +156,13 @@ export function evaluatePlacement(
     for (const other of existing) {
       if (ignoreIds.has(other.instanceId) || other.instanceId === candidate.instanceId) continue
       if (candidate.mirrorGroup && other.mirrorGroup === candidate.mirrorGroup) continue
+      const otherKind = getCatalogPart(other.catalogId).kind
+      if (
+        (catalog.kind === 'fender' && otherKind === 'wheel') ||
+        (catalog.kind === 'wheel' && otherKind === 'fender')
+      ) {
+        continue
+      }
       if (overlapDepth(box, partAabb(other)) > 0) {
         return {
           blocked: true,

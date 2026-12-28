@@ -157,7 +157,13 @@ export const useVehicleStore = create<VehicleStore>((set, get) => ({
   setMirror: (mirror) => set({ mirror }),
   setShowMarkers: (showMarkers) => set({ showMarkers }),
   setShowBalance: (showBalance) => set({ showBalance }),
-  selectPart: (selectedPartId) => set({ selectedPartId, catalogId: selectedPartId ? null : get().catalogId }),
+  selectPart: (selectedPartId) =>
+    set({
+      selectedPartId,
+      catalogId: selectedPartId ? null : get().catalogId,
+      placementNotice: null,
+      preview: selectedPartId ? null : get().preview,
+    }),
   placePart: (catalogId, position) => {
     const catalog = getCatalogPart(catalogId)
     const mirror = get().mirror && Math.abs(position[0]) > 0.08 && !isCenterline(catalog.kind)
@@ -200,12 +206,7 @@ export const useVehicleStore = create<VehicleStore>((set, get) => ({
       }
     })
     const selected = parts.find((part) => part.instanceId === id)
-    const moving =
-      nextPatch.position !== undefined ||
-      nextPatch.rotation !== undefined ||
-      nextPatch.scaleX !== undefined ||
-      nextPatch.scaleY !== undefined ||
-      nextPatch.scaleZ !== undefined
+    const moving = nextPatch.position !== undefined
     if (selected && moving) {
       const ignore = new Set<string>([selected.instanceId])
       const movers = [selected]
@@ -282,6 +283,7 @@ export const useVehicleStore = create<VehicleStore>((set, get) => ({
         target?.mirrorGroup ? part.mirrorGroup !== target.mirrorGroup : part.instanceId !== id,
       ),
       selectedPartId: null,
+      placementNotice: null,
     })
   },
   loadPreset: (id) => {
