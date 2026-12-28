@@ -4,7 +4,7 @@ import { CATALOG, getCatalogPart } from './data/catalog'
 import { PRESETS } from './data/presets'
 import { exportVehicleObj, exportVehicleStl } from './export/exporters'
 import { SCALE_MAX, SCALE_MIN, partAreaScale, partScaleXYZ, partUniformScale } from './data/scale'
-import { analyzeVehicle, bodyMassKg, estimateCd, partMassKg, takeoffReadiness, usableFuelKwh } from './physics/engineering'
+import { analyzeVehicle, balanceCue, bodyMassKg, estimateCd, partMassKg, takeoffReadiness, usableFuelKwh } from './physics/engineering'
 import { parseBuildJson } from './storage/builds'
 import { useVehicleStore } from './store/vehicleStore'
 import { GarageCanvas } from './three/GarageCanvas'
@@ -73,6 +73,7 @@ export default function App() {
   const refreshSaved = useVehicleStore((s) => s.refreshSaved)
   const report = useMemo(() => analyzeVehicle(store.body, store.parts), [store.body, store.parts])
   const readiness = takeoffReadiness(report.twr)
+  const balance = balanceCue(report)
   const selected = store.parts.find((part) => part.instanceId === store.selectedPartId) ?? null
   const selectedCatalog = selected ? getCatalogPart(selected.catalogId) : null
   const [category, setCategory] = useState<PartCategory>('propulsion')
@@ -366,6 +367,11 @@ export default function App() {
               <small>
                 {report.hoverTimeMin.toFixed(1)} min flight · {report.usableEnergyKwh.toFixed(1)} kWh usable
               </small>
+              <b className={`balance-cue ${balance.id}`} data-testid="balance-cue">
+                {balance.id === 'none'
+                  ? balance.label
+                  : `${balance.label} · ${balance.offsetCm.toFixed(0)} cm`}
+              </b>
             </div>
             {store.placementNotice || store.preview?.blocked ? (
               <div className="placement-banner" data-testid="placement-blocked">
@@ -373,13 +379,21 @@ export default function App() {
               </div>
             ) : null}
             <div className="viewport-tools">
+              <button
+                type="button"
+                data-testid="toggle-balance"
+                className={store.showBalance ? 'active' : ''}
+                onClick={() => store.setShowBalance(!store.showBalance)}
+              >
+                Balance
+              </button>
               <label className="toggle">
                 <input
                   type="checkbox"
                   checked={store.showMarkers}
                   onChange={(event) => store.setShowMarkers(event.target.checked)}
                 />
-                Markers
+                CL
               </label>
               <div className="chip-row shell-modes">
                 {SHELL_MODES.map((mode) => (
@@ -403,7 +417,12 @@ export default function App() {
             </div>
           </main>
 
-          <aside className={`panel right ${panel === 'metrics' || panel === 'inspect' ? 'show' : ''}`}>
+          <aside
+            className={`panel right ${panel === 'metrics' || panel === 'inspect' ? 'show' : ''} ${
+              panel === 'inspect' ? 'show-inspect' : ''
+            } ${panel === 'metrics' ? 'show-metrics' : ''}`}
+          >
+            <div className="panel-metrics-block">
             <h2>Live engineering</h2>
             <div className="metrics" data-testid="metrics-panel">
               <Metric label="Total mass" value={`${report.totalMassKg.toFixed(1)} kg`} sub={`${report.totalMassLb.toFixed(0)} lb`} />
@@ -432,6 +451,8 @@ export default function App() {
                 </div>
               ))}
             </div>
+            </div>
+            <div className="panel-inspect-block">
             <h2>Part inspector</h2>
             {selected && selectedCatalog ? (
               <div className="inspector" data-testid="part-inspector">
@@ -629,6 +650,7 @@ export default function App() {
             ) : (
               <p className="hint">Click a placed part to inspect mass, pose, and scale.</p>
             )}
+            </div>
           </aside>
         </div>
       ) : (

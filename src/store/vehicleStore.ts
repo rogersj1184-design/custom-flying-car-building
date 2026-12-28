@@ -52,6 +52,7 @@ interface VehicleStore {
   catalogId: string | null
   mirror: boolean
   showMarkers: boolean
+  showBalance: boolean
   buildName: string
   saved: SavedBuildMeta[]
   flightMode: FlightMode
@@ -66,6 +67,7 @@ interface VehicleStore {
   setCatalogId: (id: string | null) => void
   setMirror: (mirror: boolean) => void
   setShowMarkers: (show: boolean) => void
+  setShowBalance: (show: boolean) => void
   selectPart: (id: string | null) => void
   placePart: (catalogId: string, position: [number, number, number]) => void
   updatePart: (id: string, patch: Partial<PlacedPart>) => void
@@ -130,6 +132,7 @@ export const useVehicleStore = create<VehicleStore>((set, get) => ({
   catalogId: null,
   mirror: true,
   showMarkers: true,
+  showBalance: true,
   buildName: starter.name,
   saved: [],
   flightMode: 'hover',
@@ -153,6 +156,7 @@ export const useVehicleStore = create<VehicleStore>((set, get) => ({
     }),
   setMirror: (mirror) => set({ mirror }),
   setShowMarkers: (showMarkers) => set({ showMarkers }),
+  setShowBalance: (showBalance) => set({ showBalance }),
   selectPart: (selectedPartId) => set({ selectedPartId, catalogId: selectedPartId ? null : get().catalogId }),
   placePart: (catalogId, position) => {
     const catalog = getCatalogPart(catalogId)

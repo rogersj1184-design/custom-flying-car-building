@@ -159,6 +159,7 @@ export function GarageCanvas() {
   const selectedPartId = useVehicleStore((s) => s.selectedPartId)
   const catalogId = useVehicleStore((s) => s.catalogId)
   const showMarkers = useVehicleStore((s) => s.showMarkers)
+  const showBalance = useVehicleStore((s) => s.showBalance)
   const shellMode = useVehicleStore((s) => s.shellMode)
   const selectPart = useVehicleStore((s) => s.selectPart)
   const placePart = useVehicleStore((s) => s.placePart)
@@ -210,7 +211,9 @@ export function GarageCanvas() {
         }}
       />
       <PlacementGhost />
-      {showMarkers ? <EngineeringMarkers report={report} /> : null}
+      {showBalance || showMarkers ? (
+        <EngineeringMarkers report={report} showBalance={showBalance} showLift={showMarkers} />
+      ) : null}
       <ContactShadows opacity={0.45} scale={12} blur={2.4} far={6} />
       <OrbitControls makeDefault minDistance={3.2} maxDistance={14} maxPolarAngle={Math.PI / 2.05} />
     </Canvas>

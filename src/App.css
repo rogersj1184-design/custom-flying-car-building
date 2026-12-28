@@ -119,6 +119,7 @@ button.danger {
   position: absolute;
   left: 12px;
   top: 12px;
+  max-width: calc(100% - 292px);
   background: rgba(8, 14, 22, 0.78);
   padding: 8px;
   border-radius: 10px;
@@ -172,6 +173,25 @@ button.danger {
 .twr-meter small {
   color: #93a4b5;
   font-size: 11px;
+}
+
+.balance-cue {
+  display: block;
+  margin-top: 4px;
+  font-size: 12px;
+}
+
+.balance-cue.balanced {
+  color: #3ee0c5;
+}
+
+.balance-cue.nose,
+.balance-cue.tail {
+  color: #ffb020;
+}
+
+.balance-cue.none {
+  color: #93a4b5;
 }
 
 .placement-banner {
@@ -492,6 +512,11 @@ button.danger {
 
   .panel.left.show-body .panel-parts-block,
   .panel.left.show-parts .panel-body-block {
+    display: none;
+  }
+
+  .panel.right.show-inspect .panel-metrics-block,
+  .panel.right.show-metrics .panel-inspect-block {
     display: none;
   }
 

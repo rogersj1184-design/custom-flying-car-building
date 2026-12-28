@@ -145,6 +145,26 @@ export function takeoffReadiness(twr: number): {
   return { id: 'grounded', label: 'Grounded / Underpowered' }
 }
 
+export function balanceCue(report: EngineeringReport): {
+  id: 'balanced' | 'nose' | 'tail' | 'none'
+  label: string
+  offsetCm: number
+} {
+  if (!report.hasThrust) {
+    return { id: 'none', label: 'No thrust', offsetCm: 0 }
+  }
+  const longitudinalCm = (report.cg.z - report.ct.z) * 100
+  const lateralCm = (report.cg.x - report.ct.x) * 100
+  const offsetCm = Math.hypot(longitudinalCm, lateralCm)
+  if (Math.abs(longitudinalCm) < 3 && Math.abs(lateralCm) < 3) {
+    return { id: 'balanced', label: 'Balanced', offsetCm }
+  }
+  if (longitudinalCm >= 0) {
+    return { id: 'nose', label: 'Nose-heavy', offsetCm: Math.abs(longitudinalCm) }
+  }
+  return { id: 'tail', label: 'Tail-heavy', offsetCm: Math.abs(longitudinalCm) }
+}
+
 export function diskAreaForPart(part: PlacedPart): number {
   const catalog = getCatalogPart(part.catalogId)
   if (catalog.diskDiameterM <= 0 || catalog.rotorCount <= 0) return 0
