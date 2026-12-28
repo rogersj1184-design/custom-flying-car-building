@@ -81,7 +81,12 @@ export function stepFlight(
     const partWorld = localToWorld(state.quaternion, partLocal).add(state.position)
     const r = partWorld.clone().sub(cgWorld)
 
-    if (catalog.kind === 'rotor' || catalog.kind === 'tiltrotor' || catalog.kind === 'edf') {
+    if (
+      catalog.kind === 'rotor' ||
+      catalog.kind === 'tiltrotor' ||
+      catalog.kind === 'edf' ||
+      catalog.kind === 'turbine'
+    ) {
       const verticalShare = catalog.kind === 'rotor' ? 1 : hoverMix
       const forwardShare = catalog.kind === 'rotor' ? 0 : cruiseMix
       const differential =
@@ -97,7 +102,7 @@ export function stepFlight(
       torque.add(r.clone().cross(f))
       liftThrust += thrust * verticalShare
       electricalKw += catalog.peakPowerKw * throttle ** 1.5
-    } else if (catalog.kind === 'cruise') {
+    } else if (catalog.kind === 'cruise' || catalog.kind === 'piston') {
       const thrust = catalog.maxThrustN * throttle
       const worldDir = localToWorld(state.quaternion, new THREE.Vector3(0, 0, 1))
       const f = worldDir.multiplyScalar(thrust)
@@ -225,7 +230,12 @@ export function stepFlight(
     }
   } else {
     const wingReady = report.wingAreaM2 > 0.4 && speed > report.stallSpeedMs * 1.05 && wingLiftN > weight * 1.02
-    const canLeave = liftThrust > weight * 0.98 || wingReady
+    const groundEffect = state.altitude < 3.2
+    const geLift = liftThrust * (groundEffect ? 1.08 : 1)
+    const vtolReady = report.twr >= 1.0 && geLift > weight * 0.98
+    const marginalHop =
+      report.twr >= 0.95 && report.twr < 1.05 && geLift > weight * 0.88 && state.altitude < 3.05
+    const canLeave = vtolReady || marginalHop || wingReady
     if (state.position.y <= ride + 0.05 && !canLeave) {
       state.onGround = true
       state.position.y = ride
@@ -235,10 +245,15 @@ export function stepFlight(
     }
   }
 
+  if (!state.onGround && report.wingAreaM2 <= 0.4 && report.twr < 1.05 && state.altitude > 3) {
+    state.velocity.y -= 5.5 * dt
+    electricalKw *= 1.18
+  }
+
   state.altitude = Math.max(0, state.position.y)
   const gen = report.generatorKw
   const netKw = Math.max(0, electricalKw - gen)
-  const capacity = Math.max(report.batteryEnergyKwh, 0.001)
+  const capacity = Math.max(report.usableEnergyKwh, 0.001)
   state.powerKw = electricalKw
   state.soc = clamp(state.soc - (netKw * dt) / 3600 / capacity, 0, 1)
 

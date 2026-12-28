@@ -30,6 +30,7 @@ export const CATALOG: CatalogPart[] = [
     foldable: false,
     dragCd: 0,
     frontalAddM2: 0,
+    thermalEfficiency: 0,
     description:
       'Current heavy-lift UAV motor with a 40 in prop. 47.5 kgf peak thrust. Useful in arrays; a single unit will not lift a car.',
   },
@@ -56,6 +57,7 @@ export const CATALOG: CatalogPart[] = [
     foldable: false,
     dragCd: 0,
     frontalAddM2: 0,
+    thermalEfficiency: 0,
     description:
       'Current axial-flux drive. 50 kW continuous / 100 kW peak. Mounted as a cruise propeller; static thrust is real but the default axis is forward.',
   },
@@ -82,6 +84,7 @@ export const CATALOG: CatalogPart[] = [
     foldable: false,
     dragCd: 0,
     frontalAddM2: 0,
+    thermalEfficiency: 0,
     description:
       'Current certified-class aviation motor, 280 kW continuous / 350 kW peak, shown with a 2.4 m cruise propeller.',
   },
@@ -108,6 +111,7 @@ export const CATALOG: CatalogPart[] = [
     foldable: false,
     dragCd: 0,
     frontalAddM2: 0,
+    thermalEfficiency: 0,
     description:
       'Near-future 5-blade pod that tilts 0°–90° for hover-to-cruise. 210 kgf peak lift, 42 kW continuous.',
   },
@@ -134,6 +138,7 @@ export const CATALOG: CatalogPart[] = [
     foldable: false,
     dragCd: 0,
     frontalAddM2: 0,
+    thermalEfficiency: 0,
     description:
       'Near-future bank of six 28 cm electric ducted fans. 118 kgf peak lift, high disk loading, vectorable 0°–90°.',
   },
@@ -160,6 +165,7 @@ export const CATALOG: CatalogPart[] = [
     foldable: false,
     dragCd: 0,
     frontalAddM2: 0,
+    thermalEfficiency: 1,
     description:
       'Current compact turbogenerator. Adds 32 kW continuous electrical power and 45 kWh of fuel energy. Produces no thrust.',
   },
@@ -186,6 +192,7 @@ export const CATALOG: CatalogPart[] = [
     foldable: false,
     dragCd: 0,
     frontalAddM2: 0,
+    thermalEfficiency: 0,
     description: 'Current automotive pack at 250 Wh/kg. 72 kg module stores 18.0 kWh.',
   },
   {
@@ -211,6 +218,7 @@ export const CATALOG: CatalogPart[] = [
     foldable: false,
     dragCd: 0,
     frontalAddM2: 0,
+    thermalEfficiency: 0,
     description: 'Current aviation silicon-anode pack at 400 Wh/kg. 64 kg module stores 25.6 kWh.',
   },
   {
@@ -236,6 +244,7 @@ export const CATALOG: CatalogPart[] = [
     foldable: false,
     dragCd: 0,
     frontalAddM2: 0,
+    thermalEfficiency: 0,
     description: 'Near-future solid-state pack, 500 Wh/kg, 2027–2028 target. 56 kg module stores 28.0 kWh.',
   },
   {
@@ -261,6 +270,7 @@ export const CATALOG: CatalogPart[] = [
     foldable: false,
     dragCd: 0,
     frontalAddM2: 0,
+    thermalEfficiency: 0,
     description: 'Current in-wheel hub motor. 12 kW continuous road drive, 0.64 m tire.',
   },
   {
@@ -286,6 +296,7 @@ export const CATALOG: CatalogPart[] = [
     foldable: true,
     dragCd: 0,
     frontalAddM2: 0,
+    thermalEfficiency: 0,
     description: 'Roadable folding wing. Span and chord are adjustable; mass scales with planform area.',
   },
   {
@@ -311,6 +322,7 @@ export const CATALOG: CatalogPart[] = [
     foldable: false,
     dragCd: 0,
     frontalAddM2: 0,
+    thermalEfficiency: 0,
     description: 'Fixed cruise wing. Span and chord are adjustable; stall speed uses the resulting area.',
   },
   {
@@ -336,6 +348,7 @@ export const CATALOG: CatalogPart[] = [
     foldable: false,
     dragCd: 0,
     frontalAddM2: 0,
+    thermalEfficiency: 0,
     description: 'Horizontal stabilizer and rudder for pitch and yaw stability in wing-borne flight.',
   },
   {
@@ -361,6 +374,7 @@ export const CATALOG: CatalogPart[] = [
     foldable: false,
     dragCd: 0,
     frontalAddM2: 0,
+    thermalEfficiency: 0,
     description: 'Current whole-airframe ballistic parachute. Adds recovery mass; no thrust or lift in cruise.',
   },
   bodyPart({
@@ -473,6 +487,108 @@ export const CATALOG: CatalogPart[] = [
     description:
       'Full-width brake and taillight bar with an emissive red lens. Brightens under throttle or braking on the airfield.',
   }),
+  catalogPart({
+    id: 'rotax-915',
+    name: 'Rotax-class turbo piston engine + prop',
+    shortName: 'Rotax piston',
+    category: 'propulsion',
+    kind: 'piston',
+    massKg: 86,
+    maxThrustN: kgf(158),
+    continuousPowerKw: 99,
+    peakPowerKw: 105,
+    diskDiameterM: 1.82,
+    rotorCount: 1,
+    dragCd: 0.012,
+    frontalAddM2: 0.04,
+    description:
+      'Current Rotax 915 iS-class turbo piston, 105 kW peak, burning Avgas/Mogas through a cruise propeller. Needs an aviation fuel tank for useful range.',
+  }),
+  catalogPart({
+    id: 'turboshaft-pod',
+    name: 'Compact turboshaft / jet turbine pod',
+    shortName: 'Turboshaft pod',
+    category: 'propulsion',
+    era: 'Near-Future',
+    kind: 'turbine',
+    massKg: 44,
+    maxThrustN: kgf(198),
+    continuousPowerKw: 86,
+    peakPowerKw: 118,
+    diskDiameterM: 1.28,
+    rotorCount: 1,
+    tiltable: true,
+    dragCd: 0.01,
+    frontalAddM2: 0.03,
+    description:
+      'Near-future Jet-A turboshaft pod with high power-to-weight. Tilts 0°–90° for hover-to-cruise and burns fuel from an aviation tank.',
+  }),
+  catalogPart({
+    id: 'avgas-tank',
+    name: 'Aviation fuel tank (Avgas / Jet-A)',
+    shortName: 'Avgas / Jet-A tank',
+    category: 'energy',
+    kind: 'fueltank',
+    massKg: 42,
+    fuelEnergyKwh: 435,
+    thermalEfficiency: 0.36,
+    description:
+      'Bay tank with 36 kg of Avgas/Jet-A. About 435 kWh chemical energy, ~157 kWh usable after 36% thermal efficiency — far longer flight time than a battery of the same mass.',
+  }),
+  catalogPart({
+    id: 'bucket-seat',
+    name: 'Sport / bucket seat',
+    shortName: 'Bucket seat',
+    category: 'interior',
+    kind: 'seat',
+    massKg: 8.4,
+    description: 'Lightweight cabin bucket seat. Snaps inside the hull; mirror L/R for a pair.',
+  }),
+  catalogPart({
+    id: 'flight-yoke',
+    name: 'Steering wheel / flight yoke',
+    shortName: 'Flight yoke',
+    category: 'interior',
+    kind: 'yoke',
+    massKg: 2.1,
+    description: 'Compact steering wheel and flight yoke for cabin controls.',
+  }),
+  catalogPart({
+    id: 'dash-console',
+    name: 'Dashboard / instrument console',
+    shortName: 'Dash console',
+    category: 'interior',
+    kind: 'dash',
+    massKg: 4.6,
+    description: 'Cabin dashboard with flight and road instruments.',
+  }),
+  catalogPart({
+    id: 'center-console',
+    name: 'Center console & cupholders',
+    shortName: 'Center console',
+    category: 'interior',
+    kind: 'console',
+    massKg: 3.2,
+    description: 'Center console with cupholders between the seats.',
+  }),
+  catalogPart({
+    id: 'sound-system',
+    name: 'Sound system (speakers / subwoofer)',
+    shortName: 'Sound system',
+    category: 'interior',
+    kind: 'audio',
+    massKg: 5.3,
+    description: 'Cabin speakers and a compact subwoofer. Mirror L/R for a stereo pair.',
+  }),
+  catalogPart({
+    id: 'cabin-leds',
+    name: 'Interior cabin lights / ambient LED strip',
+    shortName: 'Cabin LEDs',
+    category: 'interior',
+    kind: 'cabinlight',
+    massKg: 0.7,
+    description: 'Ambient cabin LED strip with a soft emissive glow.',
+  }),
 ]
 
 function bodyPart(spec: {
@@ -508,7 +624,34 @@ function bodyPart(spec: {
     foldable: false,
     dragCd: spec.dragCd,
     frontalAddM2: spec.frontalAddM2,
+    thermalEfficiency: 0,
     description: spec.description,
+  }
+}
+
+function catalogPart(
+  spec: Partial<CatalogPart> &
+    Pick<CatalogPart, 'id' | 'name' | 'shortName' | 'category' | 'kind' | 'massKg' | 'description'>,
+): CatalogPart {
+  return {
+    era: 'Current',
+    maxThrustN: 0,
+    continuousPowerKw: 0,
+    peakPowerKw: 0,
+    energyDensityWhKg: 0,
+    diskDiameterM: 0,
+    rotorCount: 0,
+    tiltable: false,
+    cRateCont: 0,
+    cRatePeak: 0,
+    fuelEnergyKwh: 0,
+    defaultSpanM: 0,
+    defaultChordM: 0,
+    foldable: false,
+    dragCd: 0,
+    frontalAddM2: 0,
+    thermalEfficiency: 0,
+    ...spec,
   }
 }
 

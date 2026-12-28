@@ -4,13 +4,13 @@ import { CATALOG, getCatalogPart } from './data/catalog'
 import { PRESETS } from './data/presets'
 import { exportVehicleObj, exportVehicleStl } from './export/exporters'
 import { SCALE_MAX, SCALE_MIN, partAreaScale, partScaleXYZ, partUniformScale } from './data/scale'
-import { analyzeVehicle, bodyMassKg, estimateCd, partMassKg } from './physics/engineering'
+import { analyzeVehicle, bodyMassKg, estimateCd, partMassKg, takeoffReadiness, usableFuelKwh } from './physics/engineering'
 import { parseBuildJson } from './storage/builds'
 import { useVehicleStore } from './store/vehicleStore'
 import { GarageCanvas } from './three/GarageCanvas'
 import { placeDroppedPart } from './three/garageDrop'
 import { TestCanvas, type HudSnapshot } from './three/TestCanvas'
-import type { PartCategory } from './types'
+import type { PartCategory, ShellMode } from './types'
 import { CfdGuide } from './ui/CfdGuide'
 import { TouchControls } from './ui/TouchControls'
 import './App.css'
@@ -21,6 +21,13 @@ const CATEGORIES: { id: PartCategory; label: string }[] = [
   { id: 'road', label: 'Road' },
   { id: 'aero', label: 'Aero' },
   { id: 'body', label: 'Body' },
+  { id: 'interior', label: 'Interior' },
+]
+
+const SHELL_MODES: { id: ShellMode; label: string }[] = [
+  { id: 'solid', label: 'Solid' },
+  { id: 'xray', label: 'X-Ray' },
+  { id: 'cutaway', label: 'Cutaway' },
 ]
 
 function Slider({
@@ -65,6 +72,7 @@ export default function App() {
   const store = useVehicleStore()
   const refreshSaved = useVehicleStore((s) => s.refreshSaved)
   const report = useMemo(() => analyzeVehicle(store.body, store.parts), [store.body, store.parts])
+  const readiness = takeoffReadiness(report.twr)
   const selected = store.parts.find((part) => part.instanceId === store.selectedPartId) ?? null
   const selectedCatalog = selected ? getCatalogPart(selected.catalogId) : null
   const [category, setCategory] = useState<PartCategory>('propulsion')
@@ -303,6 +311,9 @@ export default function App() {
                     {part.maxThrustN > 0 ? ` · ${(part.maxThrustN / 9.80665).toFixed(0)} kgf` : ''}
                     {part.peakPowerKw > 0 ? ` · ${part.peakPowerKw} kW pk` : ''}
                     {part.energyDensityWhKg > 0 ? ` · ${part.energyDensityWhKg} Wh/kg` : ''}
+                    {part.kind === 'fueltank'
+                      ? ` · ${(part.fuelEnergyKwh * part.thermalEfficiency).toFixed(0)} kWh usable`
+                      : ''}
                     {part.category === 'body'
                       ? ` · Cd ${part.dragCd >= 0 ? '+' : ''}${part.dragCd.toFixed(3)}`
                       : ''}
@@ -312,7 +323,7 @@ export default function App() {
             </div>
             <p className="hint">
               {store.catalogId
-                ? 'Click the chassis or a placed part to snap. Drag from the catalog also works.'
+                ? 'Click the chassis or a placed part to snap. Overlaps are blocked. Interior parts snap inside the hull.'
                 : 'Select a catalog part, then click the vehicle. Mirror places a left/right pair.'}
             </p>
             {store.saved.length > 0 ? (
@@ -344,6 +355,23 @@ export default function App() {
             }}
           >
             <GarageCanvas />
+            <div className={`twr-meter ${readiness.id}`} data-testid="twr-meter">
+              <div className="twr-meter-top">
+                <b>T/W {report.twr.toFixed(2)}</b>
+                <span>{readiness.label}</span>
+              </div>
+              <div className="twr-bar">
+                <i style={{ width: `${Math.min(100, (report.twr / 1.4) * 100)}%` }} />
+              </div>
+              <small>
+                {report.hoverTimeMin.toFixed(1)} min flight · {report.usableEnergyKwh.toFixed(1)} kWh usable
+              </small>
+            </div>
+            {store.placementNotice || store.preview?.blocked ? (
+              <div className="placement-banner" data-testid="placement-blocked">
+                {store.placementNotice ?? store.preview?.reason}
+              </div>
+            ) : null}
             <div className="viewport-tools">
               <label className="toggle">
                 <input
@@ -353,6 +381,19 @@ export default function App() {
                 />
                 Markers
               </label>
+              <div className="chip-row shell-modes">
+                {SHELL_MODES.map((mode) => (
+                  <button
+                    key={mode.id}
+                    type="button"
+                    data-testid={`shell-${mode.id}`}
+                    className={store.shellMode === mode.id ? 'active' : ''}
+                    onClick={() => store.setShellMode(mode.id)}
+                  >
+                    {mode.label}
+                  </button>
+                ))}
+              </div>
               <span className="legend"><i className="cg" />CG <i className="ct" />CT <i className="cl" />CL</span>
               <input
                 className="name-input"
@@ -366,7 +407,7 @@ export default function App() {
             <h2>Live engineering</h2>
             <div className="metrics" data-testid="metrics-panel">
               <Metric label="Total mass" value={`${report.totalMassKg.toFixed(1)} kg`} sub={`${report.totalMassLb.toFixed(0)} lb`} />
-              <Metric label="TWR" value={report.twr.toFixed(2)} sub={report.twr >= 1 ? 'VTOL capable' : 'Needs runway'} />
+              <Metric label="TWR" value={report.twr.toFixed(2)} sub={readiness.label} />
               <Metric label="Cd" value={report.cd.toFixed(3)} sub={`${report.frontalAreaM2.toFixed(2)} m² frontal`} />
               <Metric
                 label="Disk loading"
@@ -426,6 +467,12 @@ export default function App() {
                   )}
                   {selectedCatalog.energyDensityWhKg > 0 ? (
                     <li>Energy density {selectedCatalog.energyDensityWhKg} Wh/kg</li>
+                  ) : null}
+                  {selectedCatalog.kind === 'fueltank' ? (
+                    <li>
+                      Usable fuel {usableFuelKwh(selected).toFixed(1)} kWh after{' '}
+                      {(selectedCatalog.thermalEfficiency * 100).toFixed(0)}% thermal efficiency
+                    </li>
                   ) : null}
                 </ul>
                 <Slider

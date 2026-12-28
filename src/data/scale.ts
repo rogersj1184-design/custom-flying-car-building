@@ -33,6 +33,20 @@ export function partDiskScale(part: PlacedPart): number {
   return radial * radial
 }
 
+export function isInteriorKind(kind: string): boolean {
+  return (
+    kind === 'battery' ||
+    kind === 'generator' ||
+    kind === 'fueltank' ||
+    kind === 'seat' ||
+    kind === 'yoke' ||
+    kind === 'dash' ||
+    kind === 'console' ||
+    kind === 'audio' ||
+    kind === 'cabinlight'
+  )
+}
+
 export function isBodyKind(kind: string): boolean {
   return (
     kind === 'wedge' ||

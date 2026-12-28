@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { snapPlacementPoint } from '../physics/collision'
 import { useVehicleStore } from '../store/vehicleStore'
 
 export const garageView: {
@@ -29,10 +30,15 @@ export function placeDroppedPart(clientX: number, clientY: number, catalogId: st
       item.object.parent?.name === 'vehicle',
   )
   if (hit) {
-    const normal = hit.face?.normal.clone().transformDirection(hit.object.matrixWorld)
-    const point = hit.point.clone()
-    if (normal) point.add(normal.multiplyScalar(0.1))
-    placePart(catalogId, [point.x, Math.max(0.12, point.y), point.z])
+    const normal = hit.face?.normal.clone().transformDirection(hit.object.matrixWorld) ?? new THREE.Vector3(0, 1, 0)
+    placePart(
+      catalogId,
+      snapPlacementPoint(
+        catalogId,
+        [hit.point.x, hit.point.y, hit.point.z],
+        [normal.x, normal.y, normal.z],
+      ),
+    )
   } else {
     placePart(catalogId, [0.7, 0.9, 0.2])
   }

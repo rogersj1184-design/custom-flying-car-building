@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { buildVehicleGroup, setLampBoost, setTiltOnVehicle, spinVehicle } from './geometry'
-import type { BodyConfig, PlacedPart } from '../types'
+import type { BodyConfig, PlacedPart, ShellMode } from '../types'
 
 interface Props {
   body: BodyConfig
@@ -14,6 +14,7 @@ interface Props {
   placing?: boolean
   brake?: number
   throttle?: number
+  shellMode?: ShellMode
   onSelectPart?: (id: string) => void
   onBodyClick?: (point: THREE.Vector3, normal: THREE.Vector3) => void
 }
@@ -28,10 +29,14 @@ export function VehicleModel({
   placing = false,
   brake = 0,
   throttle = 0,
+  shellMode = 'solid',
   onSelectPart,
   onBodyClick,
 }: Props) {
-  const group = useMemo(() => buildVehicleGroup(body, parts, { glass: true }), [body, parts])
+  const group = useMemo(
+    () => buildVehicleGroup(body, parts, { glass: true, shellMode }),
+    [body, parts, shellMode],
+  )
   const spinRef = useRef({ rotor: 0, wheel: 0 })
 
   useEffect(() => {

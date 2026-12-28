@@ -1,6 +1,7 @@
 export type BodyStyle = 'coupe' | 'hatch' | 'teardrop' | 'buggy'
 export type BodyMaterial = 'carbon' | 'aluminum' | 'steel'
-export type PartCategory = 'propulsion' | 'energy' | 'road' | 'aero' | 'body'
+export type PartCategory = 'propulsion' | 'energy' | 'road' | 'aero' | 'body' | 'interior'
+export type ShellMode = 'solid' | 'xray' | 'cutaway'
 export type EraTag = 'Current' | 'Near-Future'
 export type AppMode = 'garage' | 'test'
 export type FlightMode = 'hover' | 'cruise'
@@ -25,6 +26,15 @@ export type PartKind =
   | 'exhaust'
   | 'headlight'
   | 'taillight'
+  | 'piston'
+  | 'turbine'
+  | 'fueltank'
+  | 'seat'
+  | 'yoke'
+  | 'dash'
+  | 'console'
+  | 'audio'
+  | 'cabinlight'
 
 export interface BodyConfig {
   style: BodyStyle
@@ -59,6 +69,7 @@ export interface CatalogPart {
   foldable: boolean
   dragCd: number
   frontalAddM2: number
+  thermalEfficiency: number
   description: string
 }
 

@@ -1,8 +1,9 @@
 import * as THREE from 'three'
 import { getCatalogPart } from '../data/catalog'
 import { isBodyKind, partScaleXYZ } from '../data/scale'
-import type { BodyConfig, BodyMaterial, CatalogPart, PlacedPart } from '../types'
+import type { BodyConfig, BodyMaterial, CatalogPart, PlacedPart, ShellMode } from '../types'
 import { buildBodyPart } from './bodyParts'
+import { buildInteriorOrFuelPart } from './interiorParts'
 
 const MATERIAL_LOOK: Record<BodyMaterial, { color: string; metalness: number; roughness: number }> = {
   carbon: { color: '#5b6d82', metalness: 0.38, roughness: 0.36 },
@@ -19,7 +20,7 @@ export function bodyMaterial(material: BodyMaterial): THREE.MeshStandardMaterial
   })
 }
 
-function profile(body: BodyConfig, t: number): { halfW: number; y0: number; y1: number; z: number } {
+export function bodyProfile(body: BodyConfig, t: number): { halfW: number; y0: number; y1: number; z: number } {
   const z = (t - 0.5) * body.length
   const nose = THREE.MathUtils.smoothstep(t, 0.78, 1)
   const tail = THREE.MathUtils.smoothstep(1 - t, 0.78, 1)
@@ -67,7 +68,7 @@ export function createBodyGeometry(body: BodyConfig): THREE.BufferGeometry {
 
   for (let i = 0; i <= stations; i += 1) {
     const t = i / stations
-    const { halfW, y0, y1, z } = profile(body, t)
+    const { halfW, y0, y1, z } = bodyProfile(body, t)
     const cy = (y0 + y1) * 0.5
     const hh = (y1 - y0) * 0.5
     for (let j = 0; j < radial; j += 1) {
@@ -91,10 +92,10 @@ export function createBodyGeometry(body: BodyConfig): THREE.BufferGeometry {
   }
 
   const noseCenter = positions.length / 3
-  const nose = profile(body, 1)
+  const nose = bodyProfile(body, 1)
   positions.push(0, (nose.y0 + nose.y1) * 0.5, nose.z)
   const tailCenter = positions.length / 3
-  const tail = profile(body, 0)
+  const tail = bodyProfile(body, 0)
   positions.push(0, (tail.y0 + tail.y1) * 0.5, tail.z)
 
   for (let j = 0; j < radial; j += 1) {
@@ -327,7 +328,19 @@ export function createPartObject(part: PlacedPart): THREE.Group {
   else if (catalog.kind === 'wing') visual = buildWing(part, catalog)
   else if (catalog.kind === 'tail') visual = buildTail()
   else if (isBodyKind(catalog.kind)) visual = buildBodyPart(catalog)
-  else visual = buildParachute()
+  else if (
+    catalog.kind === 'seat' ||
+    catalog.kind === 'yoke' ||
+    catalog.kind === 'dash' ||
+    catalog.kind === 'console' ||
+    catalog.kind === 'audio' ||
+    catalog.kind === 'cabinlight' ||
+    catalog.kind === 'fueltank' ||
+    catalog.kind === 'piston' ||
+    catalog.kind === 'turbine'
+  ) {
+    visual = buildInteriorOrFuelPart(catalog)
+  } else visual = buildParachute()
 
   const [scaleX, scaleY, scaleZ] = partScaleXYZ(part)
   visual.position.set(...part.position)
@@ -345,10 +358,46 @@ export function createPartObject(part: PlacedPart): THREE.Group {
   return visual
 }
 
+export function applyShellMode(root: THREE.Object3D, mode: ShellMode): void {
+  root.traverse((child) => {
+    if (child.name !== 'body' && child.name !== 'glass') return
+    const mesh = child as THREE.Mesh
+    const material = mesh.material as THREE.MeshStandardMaterial
+    if (!material) return
+    if (child.name === 'glass') {
+      mesh.visible = mode !== 'cutaway'
+      material.transparent = true
+      material.opacity = mode === 'solid' ? 0.55 : 0.12
+      material.depthWrite = mode === 'solid'
+      material.wireframe = false
+      return
+    }
+    if (mode === 'solid') {
+      mesh.visible = true
+      material.transparent = false
+      material.opacity = 1
+      material.depthWrite = true
+      material.wireframe = false
+    } else if (mode === 'xray') {
+      mesh.visible = true
+      material.transparent = true
+      material.opacity = 0.18
+      material.depthWrite = false
+      material.wireframe = false
+    } else {
+      mesh.visible = true
+      material.transparent = true
+      material.opacity = 0.22
+      material.depthWrite = false
+      material.wireframe = true
+    }
+  })
+}
+
 export function buildVehicleGroup(
   body: BodyConfig,
   parts: PlacedPart[],
-  options?: { glass?: boolean },
+  options?: { glass?: boolean; shellMode?: ShellMode },
 ): THREE.Group {
   const root = new THREE.Group()
   root.name = 'vehicle'
@@ -370,11 +419,13 @@ export function buildVehicleGroup(
       }),
     )
     glass.name = 'glass'
+    glass.userData.isBody = true
     root.add(glass)
   }
   for (const part of parts) {
     root.add(createPartObject(part))
   }
+  applyShellMode(root, options?.shellMode ?? 'solid')
   return root
 }
 
