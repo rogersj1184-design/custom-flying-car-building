@@ -70,9 +70,9 @@ function buildNose(): THREE.Group {
 function buildFender(): THREE.Group {
   const group = new THREE.Group()
   const arch = new THREE.TorusGeometry(0.28, 0.055, 10, 22, Math.PI)
-  addMesh(group, arch, metal('#7d8b99', 0.5, 0.36), [0, 0.02, 0], [0, Math.PI / 2, 0])
-  addMesh(group, new THREE.BoxGeometry(0.12, 0.04, 0.52), metal('#4d5b68', 0.45, 0.4), [0.08, 0.02, 0])
-  addMesh(group, new THREE.BoxGeometry(0.04, 0.16, 0.5), metal('#5b6d82', 0.42, 0.38), [0.14, 0.1, 0])
+  addMesh(group, arch, metal('#2f3944', 0.42, 0.4), [0, 0.02, 0], [0, Math.PI / 2, 0])
+  addMesh(group, new THREE.BoxGeometry(0.12, 0.04, 0.52), metal('#c9842a', 0.35, 0.42), [0.08, 0.02, 0])
+  addMesh(group, new THREE.BoxGeometry(0.04, 0.16, 0.5), metal('#3ee0c5', 0.28, 0.38), [0.14, 0.1, 0])
   return group
 }
 
