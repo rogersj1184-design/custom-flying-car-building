@@ -1,6 +1,8 @@
 import * as THREE from 'three'
 import { getCatalogPart } from '../data/catalog'
+import { isBodyKind, partScaleXYZ } from '../data/scale'
 import type { BodyConfig, BodyMaterial, CatalogPart, PlacedPart } from '../types'
+import { buildBodyPart } from './bodyParts'
 
 const MATERIAL_LOOK: Record<BodyMaterial, { color: string; metalness: number; roughness: number }> = {
   carbon: { color: '#5b6d82', metalness: 0.38, roughness: 0.36 },
@@ -324,14 +326,17 @@ export function createPartObject(part: PlacedPart): THREE.Group {
   else if (catalog.kind === 'wheel') visual = buildWheel()
   else if (catalog.kind === 'wing') visual = buildWing(part, catalog)
   else if (catalog.kind === 'tail') visual = buildTail()
+  else if (isBodyKind(catalog.kind)) visual = buildBodyPart(catalog)
   else visual = buildParachute()
 
+  const [scaleX, scaleY, scaleZ] = partScaleXYZ(part)
   visual.position.set(...part.position)
   visual.rotation.set(
     THREE.MathUtils.degToRad(part.rotation[0]),
     THREE.MathUtils.degToRad(part.rotation[1]),
     THREE.MathUtils.degToRad(part.rotation[2]),
   )
+  visual.scale.set(scaleX, scaleY, scaleZ)
   visual.userData.instanceId = part.instanceId
   visual.userData.catalogId = part.catalogId
   visual.traverse((child) => {
@@ -386,5 +391,19 @@ export function spinVehicle(root: THREE.Object3D, amount: number, wheelSpin: num
   root.traverse((child) => {
     if (child.name === 'spin') child.rotation.y += amount
     if (child.name === 'wheel') child.rotation.x += wheelSpin
+  })
+}
+
+export function setLampBoost(root: THREE.Object3D, brake: number, throttle: number): void {
+  const tailBoost = 0.7 + Math.min(1, Math.max(0, brake)) * 1.9 + Math.min(1, Math.max(0, throttle)) * 0.45
+  root.traverse((child) => {
+    const mesh = child as THREE.Mesh
+    if (!mesh.isMesh) return
+    const lamp = mesh.userData.lamp as 'head' | 'tail' | undefined
+    if (!lamp) return
+    const material = mesh.material as THREE.MeshStandardMaterial
+    if (!material || !('emissiveIntensity' in material)) return
+    const idle = typeof mesh.userData.lampIdle === 'number' ? mesh.userData.lampIdle : 1
+    material.emissiveIntensity = lamp === 'tail' ? idle * tailBoost : idle
   })
 }

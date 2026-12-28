@@ -5,6 +5,7 @@ import {
   STYLE_INTERIOR_KG,
 } from '../data/bodies'
 import { getCatalogPart } from '../data/catalog'
+import { partAreaScale, partDiskScale, partScaleXYZ, partVolumeScale } from '../data/scale'
 import type {
   BodyConfig,
   EngineeringReport,
@@ -40,8 +41,13 @@ export function bodyMassKg(body: BodyConfig): number {
   return bodySurfaceAreaM2(body) * MATERIAL_AREAL_KG_M2[body.material] + STYLE_INTERIOR_KG[body.style]
 }
 
-export function frontalAreaM2(body: BodyConfig): number {
-  return body.width * body.height * 0.82
+export function frontalAreaM2(body: BodyConfig, parts: PlacedPart[] = []): number {
+  let area = body.width * body.height * 0.82
+  for (const part of parts) {
+    const catalog = getCatalogPart(part.catalogId)
+    area += catalog.frontalAddM2 * partAreaScale(part)
+  }
+  return area
 }
 
 export function wingAreaM2(part: PlacedPart): number {
@@ -49,17 +55,20 @@ export function wingAreaM2(part: PlacedPart): number {
   if (catalog.kind !== 'wing') return 0
   const span = part.spanM ?? catalog.defaultSpanM
   const chord = part.chordM ?? catalog.defaultChordM
-  return span * chord
+  const [scaleX, , scaleZ] = partScaleXYZ(part)
+  return span * chord * scaleX * scaleZ
 }
 
 export function partMassKg(part: PlacedPart): number {
   const catalog = getCatalogPart(part.catalogId)
+  const volume = partVolumeScale(part)
   if (catalog.kind === 'wing') {
     const area = wingAreaM2(part)
     const areal = catalog.foldable ? 8.4 : 7.2
-    return Math.max(12, area * areal)
+    const [, scaleY] = partScaleXYZ(part)
+    return Math.max(12, area * areal) * scaleY
   }
-  return catalog.massKg
+  return catalog.massKg * volume
 }
 
 export function estimateCd(body: BodyConfig, parts: PlacedPart[]): number {
@@ -79,6 +88,7 @@ export function estimateCd(body: BodyConfig, parts: PlacedPart[]): number {
     else if (catalog.kind === 'tail') cd += 0.006
     else if (catalog.kind === 'parachute') cd += 0.004
     else if (catalog.kind === 'generator') cd += 0.008
+    else if (catalog.dragCd !== 0) cd += catalog.dragCd * partAreaScale(part)
   }
 
   return clamp(cd, 0.16, 0.92)
@@ -119,7 +129,7 @@ export function diskAreaForPart(part: PlacedPart): number {
   if (catalog.diskDiameterM <= 0 || catalog.rotorCount <= 0) return 0
   if (catalog.kind !== 'rotor' && catalog.kind !== 'tiltrotor' && catalog.kind !== 'edf') return 0
   const r = catalog.diskDiameterM / 2
-  return Math.PI * r * r * catalog.rotorCount
+  return Math.PI * r * r * catalog.rotorCount * partDiskScale(part)
 }
 
 export function hoverElectricalPowerW(thrustN: number, areaM2: number, fm: number): number {
@@ -134,7 +144,7 @@ export function analyzeVehicle(body: BodyConfig, parts: PlacedPart[]): Engineeri
   const totalMassKg = bodyMass + partsMass
   const weightN = totalMassKg * G
   const cd = estimateCd(body, parts)
-  const frontal = frontalAreaM2(body)
+  const frontal = frontalAreaM2(body, parts)
 
   const cgAcc = emptyVec()
   addWeighted(cgAcc, [bodyCg(body).x, bodyCg(body).y, bodyCg(body).z], bodyMass)

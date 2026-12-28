@@ -16,7 +16,8 @@ npm run build
 ## What you can do
 
 - Pick Sports Coupe, Compact Hatchback, Aero Teardrop Pod, or Off-Road Buggy and reshape length, width, height, nose rake, cabin height, and material.
-- Place catalog hardware by click or drag, mirror left/right, inspect specs, and delete parts.
+- Place catalog hardware and modular Body parts (wedges, fenders, scoops, lights, spoilers) by click or drag onto the chassis or onto other parts. Mirror left/right, inspect specs, and delete parts.
+- Resize any placed part with uniform Scale and X/Y/Z stretch sliders, and angle panels with Pitch, Yaw, and Roll.
 - Load Quad-Tiltrotor Coupe, Fold-Wing Roadable Car, or Ducted-Fan Aero Pod.
 - Watch mass, TWR, CG/CT/CL, disk loading, hover power, hover time, cruise range, road range, and stall speed update live.
 - Drive and fly with keyboard or touch controls. Battery SOC follows power draw. TWR below 1 cannot hover.

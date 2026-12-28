@@ -28,6 +28,8 @@ export const CATALOG: CatalogPart[] = [
     defaultSpanM: 0,
     defaultChordM: 0,
     foldable: false,
+    dragCd: 0,
+    frontalAddM2: 0,
     description:
       'Current heavy-lift UAV motor with a 40 in prop. 47.5 kgf peak thrust. Useful in arrays; a single unit will not lift a car.',
   },
@@ -52,6 +54,8 @@ export const CATALOG: CatalogPart[] = [
     defaultSpanM: 0,
     defaultChordM: 0,
     foldable: false,
+    dragCd: 0,
+    frontalAddM2: 0,
     description:
       'Current axial-flux drive. 50 kW continuous / 100 kW peak. Mounted as a cruise propeller; static thrust is real but the default axis is forward.',
   },
@@ -76,6 +80,8 @@ export const CATALOG: CatalogPart[] = [
     defaultSpanM: 0,
     defaultChordM: 0,
     foldable: false,
+    dragCd: 0,
+    frontalAddM2: 0,
     description:
       'Current certified-class aviation motor, 280 kW continuous / 350 kW peak, shown with a 2.4 m cruise propeller.',
   },
@@ -100,6 +106,8 @@ export const CATALOG: CatalogPart[] = [
     defaultSpanM: 0,
     defaultChordM: 0,
     foldable: false,
+    dragCd: 0,
+    frontalAddM2: 0,
     description:
       'Near-future 5-blade pod that tilts 0°–90° for hover-to-cruise. 210 kgf peak lift, 42 kW continuous.',
   },
@@ -124,6 +132,8 @@ export const CATALOG: CatalogPart[] = [
     defaultSpanM: 0,
     defaultChordM: 0,
     foldable: false,
+    dragCd: 0,
+    frontalAddM2: 0,
     description:
       'Near-future bank of six 28 cm electric ducted fans. 118 kgf peak lift, high disk loading, vectorable 0°–90°.',
   },
@@ -148,6 +158,8 @@ export const CATALOG: CatalogPart[] = [
     defaultSpanM: 0,
     defaultChordM: 0,
     foldable: false,
+    dragCd: 0,
+    frontalAddM2: 0,
     description:
       'Current compact turbogenerator. Adds 32 kW continuous electrical power and 45 kWh of fuel energy. Produces no thrust.',
   },
@@ -172,6 +184,8 @@ export const CATALOG: CatalogPart[] = [
     defaultSpanM: 0,
     defaultChordM: 0,
     foldable: false,
+    dragCd: 0,
+    frontalAddM2: 0,
     description: 'Current automotive pack at 250 Wh/kg. 72 kg module stores 18.0 kWh.',
   },
   {
@@ -195,6 +209,8 @@ export const CATALOG: CatalogPart[] = [
     defaultSpanM: 0,
     defaultChordM: 0,
     foldable: false,
+    dragCd: 0,
+    frontalAddM2: 0,
     description: 'Current aviation silicon-anode pack at 400 Wh/kg. 64 kg module stores 25.6 kWh.',
   },
   {
@@ -218,6 +234,8 @@ export const CATALOG: CatalogPart[] = [
     defaultSpanM: 0,
     defaultChordM: 0,
     foldable: false,
+    dragCd: 0,
+    frontalAddM2: 0,
     description: 'Near-future solid-state pack, 500 Wh/kg, 2027–2028 target. 56 kg module stores 28.0 kWh.',
   },
   {
@@ -241,6 +259,8 @@ export const CATALOG: CatalogPart[] = [
     defaultSpanM: 0,
     defaultChordM: 0,
     foldable: false,
+    dragCd: 0,
+    frontalAddM2: 0,
     description: 'Current in-wheel hub motor. 12 kW continuous road drive, 0.64 m tire.',
   },
   {
@@ -264,6 +284,8 @@ export const CATALOG: CatalogPart[] = [
     defaultSpanM: 6.6,
     defaultChordM: 1.12,
     foldable: true,
+    dragCd: 0,
+    frontalAddM2: 0,
     description: 'Roadable folding wing. Span and chord are adjustable; mass scales with planform area.',
   },
   {
@@ -287,6 +309,8 @@ export const CATALOG: CatalogPart[] = [
     defaultSpanM: 7.2,
     defaultChordM: 1.18,
     foldable: false,
+    dragCd: 0,
+    frontalAddM2: 0,
     description: 'Fixed cruise wing. Span and chord are adjustable; stall speed uses the resulting area.',
   },
   {
@@ -310,6 +334,8 @@ export const CATALOG: CatalogPart[] = [
     defaultSpanM: 1.6,
     defaultChordM: 0.42,
     foldable: false,
+    dragCd: 0,
+    frontalAddM2: 0,
     description: 'Horizontal stabilizer and rudder for pitch and yaw stability in wing-borne flight.',
   },
   {
@@ -333,9 +359,158 @@ export const CATALOG: CatalogPart[] = [
     defaultSpanM: 0,
     defaultChordM: 0,
     foldable: false,
+    dragCd: 0,
+    frontalAddM2: 0,
     description: 'Current whole-airframe ballistic parachute. Adds recovery mass; no thrust or lift in cruise.',
   },
+  bodyPart({
+    id: 'aero-wedge',
+    name: 'Aero wedge / sloped fairing',
+    shortName: 'Aero wedge',
+    kind: 'wedge',
+    massKg: 3.2,
+    dragCd: -0.006,
+    frontalAddM2: 0.012,
+    description:
+      'Lightweight sloped fairing. Smooths local airflow and trims drag when scaled modestly; oversized wedges add frontal area.',
+  }),
+  bodyPart({
+    id: 'nose-cone',
+    name: 'Nose cone / front splitter',
+    shortName: 'Nose cone',
+    kind: 'nose',
+    massKg: 4.1,
+    dragCd: -0.008,
+    frontalAddM2: 0.018,
+    description:
+      'Tapered nose cone with a lower splitter lip. Reduces stagnation drag on blunt chassis styles.',
+  }),
+  bodyPart({
+    id: 'flared-fender',
+    name: 'Flared fender / wide wheel arch',
+    shortName: 'Flared fender',
+    kind: 'fender',
+    massKg: 2.8,
+    dragCd: 0.005,
+    frontalAddM2: 0.028,
+    description:
+      'Wide wheel-arch flare. Covers hub wheels and adds a little drag and frontal area. Mirror L/R for a pair.',
+  }),
+  bodyPart({
+    id: 'roof-cowling',
+    name: 'Curved cowling / roof scoop',
+    shortName: 'Roof scoop',
+    kind: 'cowling',
+    massKg: 3.6,
+    dragCd: 0.004,
+    frontalAddM2: 0.022,
+    description:
+      'Curved roof cowling with a ram scoop. Feeds cabin or pack cooling at a small cruise-drag cost.',
+  }),
+  bodyPart({
+    id: 'side-intake',
+    name: 'Side air intake pod',
+    shortName: 'Intake pod',
+    kind: 'intake',
+    massKg: 2.4,
+    dragCd: 0.007,
+    frontalAddM2: 0.02,
+    description:
+      'Side-mounted intake pod for motor or pack cooling. Mirror L/R; larger pods raise drag.',
+  }),
+  bodyPart({
+    id: 'rear-spoiler',
+    name: 'Rear spoiler / tail wing',
+    shortName: 'Rear spoiler',
+    kind: 'spoiler',
+    massKg: 3.8,
+    dragCd: 0.009,
+    frontalAddM2: 0.016,
+    description:
+      'Rear spoiler on short pylons. Adds high-speed stability and a measurable drag increment.',
+  }),
+  bodyPart({
+    id: 'armor-plate',
+    name: 'Armor plate / roll bar',
+    shortName: 'Armor / roll bar',
+    kind: 'armor',
+    massKg: 6.5,
+    dragCd: 0.006,
+    frontalAddM2: 0.014,
+    description:
+      'Light composite armor plate with a roll hoop. Heavier than fairings; useful as a structural accent.',
+  }),
+  bodyPart({
+    id: 'exhaust-stack',
+    name: 'Exhaust stack / twin pipes',
+    shortName: 'Twin exhaust',
+    kind: 'exhaust',
+    massKg: 4.2,
+    dragCd: 0.003,
+    frontalAddM2: 0.008,
+    description:
+      'Twin exhaust stacks for a range-extender or styling. Mirror L/R or park a pair on the tail.',
+  }),
+  bodyPart({
+    id: 'headlight-pod',
+    name: 'Headlight pod',
+    shortName: 'Headlight pod',
+    kind: 'headlight',
+    massKg: 1.6,
+    dragCd: 0.002,
+    frontalAddM2: 0.01,
+    description:
+      'Compact headlight pod with an emissive white/amber lens. Mirror L/R for a matched pair.',
+  }),
+  bodyPart({
+    id: 'taillight-bar',
+    name: 'Brake / taillight bar',
+    shortName: 'Taillight bar',
+    kind: 'taillight',
+    massKg: 1.4,
+    dragCd: 0.002,
+    frontalAddM2: 0.008,
+    description:
+      'Full-width brake and taillight bar with an emissive red lens. Brightens under throttle or braking on the airfield.',
+  }),
 ]
+
+function bodyPart(spec: {
+  id: string
+  name: string
+  shortName: string
+  kind: CatalogPart['kind']
+  massKg: number
+  dragCd: number
+  frontalAddM2: number
+  description: string
+}): CatalogPart {
+  return {
+    id: spec.id,
+    name: spec.name,
+    shortName: spec.shortName,
+    category: 'body',
+    era: 'Current',
+    kind: spec.kind,
+    massKg: spec.massKg,
+    maxThrustN: 0,
+    continuousPowerKw: 0,
+    peakPowerKw: 0,
+    energyDensityWhKg: 0,
+    diskDiameterM: 0,
+    rotorCount: 0,
+    tiltable: false,
+    cRateCont: 0,
+    cRatePeak: 0,
+    fuelEnergyKwh: 0,
+    defaultSpanM: 0,
+    defaultChordM: 0,
+    foldable: false,
+    dragCd: spec.dragCd,
+    frontalAddM2: spec.frontalAddM2,
+    description: spec.description,
+  }
+}
 
 export const CATALOG_BY_ID: Record<string, CatalogPart> = Object.fromEntries(
   CATALOG.map((part) => [part.id, part]),

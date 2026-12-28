@@ -413,6 +413,10 @@ button.danger {
     border-top: 1px solid #1d2a38;
   }
 
+  .panel.right.show {
+    max-height: 38vh;
+  }
+
   .panel.show {
     display: block;
   }

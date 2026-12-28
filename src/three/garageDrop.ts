@@ -22,9 +22,17 @@ export function placeDroppedPart(clientX: number, clientY: number, catalogId: st
   const raycaster = new THREE.Raycaster()
   raycaster.setFromCamera(ndc, camera)
   const hits = raycaster.intersectObjects(scene.children, true)
-  const hit = hits.find((item) => item.object.userData.isBody || item.object.parent?.name === 'vehicle')
+  const hit = hits.find(
+    (item) =>
+      item.object.userData.isBody ||
+      item.object.userData.instanceId ||
+      item.object.parent?.name === 'vehicle',
+  )
   if (hit) {
-    placePart(catalogId, [hit.point.x, Math.max(0.18, hit.point.y + 0.08), hit.point.z])
+    const normal = hit.face?.normal.clone().transformDirection(hit.object.matrixWorld)
+    const point = hit.point.clone()
+    if (normal) point.add(normal.multiplyScalar(0.1))
+    placePart(catalogId, [point.x, Math.max(0.12, point.y), point.z])
   } else {
     placePart(catalogId, [0.7, 0.9, 0.2])
   }

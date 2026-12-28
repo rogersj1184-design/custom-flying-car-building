@@ -2,6 +2,7 @@ import { create } from 'zustand'
 import { DEFAULT_BODIES } from '../data/bodies'
 import { getCatalogPart } from '../data/catalog'
 import { PRESETS, cloneBuild } from '../data/presets'
+import { clampScale } from '../data/scale'
 import { downloadJson, loadSavedBuilds, persistSavedBuilds } from '../storage/builds'
 import type {
   AppMode,
@@ -27,6 +28,9 @@ function currentBuild(state: { buildName: string; body: BodyConfig; parts: Place
       ...part,
       position: [...part.position] as [number, number, number],
       rotation: [...part.rotation] as [number, number, number],
+      scaleX: part.scaleX ?? 1,
+      scaleY: part.scaleY ?? 1,
+      scaleZ: part.scaleZ ?? 1,
     })),
   }
 }
@@ -92,7 +96,15 @@ export const useVehicleStore = create<VehicleStore>((set, get) => ({
   selectPart: (selectedPartId) => set({ selectedPartId, catalogId: selectedPartId ? null : get().catalogId }),
   placePart: (catalogId, position) => {
     const catalog = getCatalogPart(catalogId)
-    const mirror = get().mirror && Math.abs(position[0]) > 0.08 && catalog.kind !== 'wing' && catalog.kind !== 'tail'
+    const centerline =
+      catalog.kind === 'wing' ||
+      catalog.kind === 'tail' ||
+      catalog.kind === 'nose' ||
+      catalog.kind === 'cowling' ||
+      catalog.kind === 'spoiler' ||
+      catalog.kind === 'armor' ||
+      catalog.kind === 'taillight'
+    const mirror = get().mirror && Math.abs(position[0]) > 0.08 && !centerline
     const group = mirror ? uid('mir') : undefined
     const make = (pos: [number, number, number]): PlacedPart => ({
       instanceId: uid(catalogId),
@@ -103,6 +115,9 @@ export const useVehicleStore = create<VehicleStore>((set, get) => ({
       spanM: catalog.kind === 'wing' ? catalog.defaultSpanM : undefined,
       chordM: catalog.kind === 'wing' ? catalog.defaultChordM : undefined,
       folded: catalog.foldable ? false : undefined,
+      scaleX: 1,
+      scaleY: 1,
+      scaleZ: 1,
     })
     const next = [make(position)]
     if (mirror) next.push(make([-position[0], position[1], position[2]]))
@@ -113,6 +128,10 @@ export const useVehicleStore = create<VehicleStore>((set, get) => ({
     })
   },
   updatePart: (id, patch) => {
+    const nextPatch: Partial<PlacedPart> = { ...patch }
+    if (patch.scaleX !== undefined) nextPatch.scaleX = clampScale(patch.scaleX)
+    if (patch.scaleY !== undefined) nextPatch.scaleY = clampScale(patch.scaleY)
+    if (patch.scaleZ !== undefined) nextPatch.scaleZ = clampScale(patch.scaleZ)
     const parts = get().parts.map((part) => {
       if (part.instanceId !== id) {
         if (patch.spanM !== undefined || patch.chordM !== undefined || patch.folded !== undefined) {
@@ -125,22 +144,41 @@ export const useVehicleStore = create<VehicleStore>((set, get) => ({
       }
       return {
         ...part,
-        ...patch,
-        position: patch.position ?? part.position,
-        rotation: patch.rotation ?? part.rotation,
+        ...nextPatch,
+        position: nextPatch.position ?? part.position,
+        rotation: nextPatch.rotation ?? part.rotation,
       }
     })
     const selected = parts.find((part) => part.instanceId === id)
-    if (selected?.mirrorGroup && patch.position) {
+    const syncMirror =
+      selected?.mirrorGroup &&
+      (nextPatch.position !== undefined ||
+        nextPatch.rotation !== undefined ||
+        nextPatch.scaleX !== undefined ||
+        nextPatch.scaleY !== undefined ||
+        nextPatch.scaleZ !== undefined)
+    if (syncMirror && selected) {
       const mirrored = parts.map((part) =>
         part.mirrorGroup === selected.mirrorGroup && part.instanceId !== id
           ? {
               ...part,
-              position: [-patch.position![0], patch.position![1], patch.position![2]] as [
-                number,
-                number,
-                number,
-              ],
+              position: nextPatch.position
+                ? ([-selected.position[0], selected.position[1], selected.position[2]] as [
+                    number,
+                    number,
+                    number,
+                  ])
+                : part.position,
+              rotation: nextPatch.rotation
+                ? ([selected.rotation[0], -selected.rotation[1], -selected.rotation[2]] as [
+                    number,
+                    number,
+                    number,
+                  ])
+                : part.rotation,
+              scaleX: selected.scaleX ?? 1,
+              scaleY: selected.scaleY ?? 1,
+              scaleZ: selected.scaleZ ?? 1,
             }
           : part,
       )

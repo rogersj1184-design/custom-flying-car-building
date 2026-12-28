@@ -64,11 +64,12 @@ export function GarageCanvas() {
         selectedId={selectedPartId}
         tiltDeg={90}
         rotorSpin={catalogId ? 0 : 1.2}
+        placing={!!catalogId}
         onSelectPart={selectPart}
         onBodyClick={(point, normal) => {
           if (!catalogId) return
-          const snapped = point.clone().add(normal.multiplyScalar(0.12))
-          placePart(catalogId, [snapped.x, Math.max(0.18, snapped.y), snapped.z])
+          const snapped = point.clone().add(normal.multiplyScalar(0.1))
+          placePart(catalogId, [snapped.x, Math.max(0.12, snapped.y), snapped.z])
         }}
       />
       {showMarkers ? <EngineeringMarkers report={report} /> : null}

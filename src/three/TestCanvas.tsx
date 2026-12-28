@@ -44,7 +44,7 @@ function FlightRig({ onHud }: Props) {
   const state = useRef<FlightState>(createFlightState())
   const craft = useRef<THREE.Group>(null)
   const hudClock = useRef(0)
-  const [visual, setVisual] = useState({ tiltDeg: 90, rotorSpin: 4, wheelSpin: 0 })
+  const [visual, setVisual] = useState({ tiltDeg: 90, rotorSpin: 4, wheelSpin: 0, brake: 0, throttle: 0 })
   const { camera } = useThree()
 
   useEffect(() => bindKeyboard(), [])
@@ -84,6 +84,8 @@ function FlightRig({ onHud }: Props) {
         tiltDeg: sim.tiltDeg,
         rotorSpin: 3 + input.throttle * 30,
         wheelSpin: sim.onGround ? sim.airspeed * 2.4 : 0,
+        brake: input.brake,
+        throttle: input.throttle,
       })
     }
   })
@@ -96,6 +98,8 @@ function FlightRig({ onHud }: Props) {
         tiltDeg={visual.tiltDeg}
         rotorSpin={visual.rotorSpin}
         wheelSpin={visual.wheelSpin}
+        brake={visual.brake}
+        throttle={visual.throttle}
       />
     </group>
   )
