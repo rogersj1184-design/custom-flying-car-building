@@ -102,6 +102,9 @@ export function cloneBuild(build: VehicleBuild): VehicleBuild {
       ...item,
       position: [...item.position] as [number, number, number],
       rotation: [...item.rotation] as [number, number, number],
+      scaleX: item.scaleX ?? 1,
+      scaleY: item.scaleY ?? 1,
+      scaleZ: item.scaleZ ?? 1,
     })),
   }
 }

@@ -5,6 +5,7 @@ import {
   STYLE_INTERIOR_KG,
 } from '../data/bodies'
 import { getCatalogPart } from '../data/catalog'
+import { partAreaScale, partDiskScale, partScaleXYZ, partVolumeScale } from '../data/scale'
 import type {
   BodyConfig,
   EngineeringReport,
@@ -40,8 +41,13 @@ export function bodyMassKg(body: BodyConfig): number {
   return bodySurfaceAreaM2(body) * MATERIAL_AREAL_KG_M2[body.material] + STYLE_INTERIOR_KG[body.style]
 }
 
-export function frontalAreaM2(body: BodyConfig): number {
-  return body.width * body.height * 0.82
+export function frontalAreaM2(body: BodyConfig, parts: PlacedPart[] = []): number {
+  let area = body.width * body.height * 0.82
+  for (const part of parts) {
+    const catalog = getCatalogPart(part.catalogId)
+    area += catalog.frontalAddM2 * partAreaScale(part)
+  }
+  return area
 }
 
 export function wingAreaM2(part: PlacedPart): number {
@@ -49,17 +55,20 @@ export function wingAreaM2(part: PlacedPart): number {
   if (catalog.kind !== 'wing') return 0
   const span = part.spanM ?? catalog.defaultSpanM
   const chord = part.chordM ?? catalog.defaultChordM
-  return span * chord
+  const [scaleX, , scaleZ] = partScaleXYZ(part)
+  return span * chord * scaleX * scaleZ
 }
 
 export function partMassKg(part: PlacedPart): number {
   const catalog = getCatalogPart(part.catalogId)
+  const volume = partVolumeScale(part)
   if (catalog.kind === 'wing') {
     const area = wingAreaM2(part)
     const areal = catalog.foldable ? 8.4 : 7.2
-    return Math.max(12, area * areal)
+    const [, scaleY] = partScaleXYZ(part)
+    return Math.max(12, area * areal) * scaleY
   }
-  return catalog.massKg
+  return catalog.massKg * volume
 }
 
 export function estimateCd(body: BodyConfig, parts: PlacedPart[]): number {
@@ -73,12 +82,14 @@ export function estimateCd(body: BodyConfig, parts: PlacedPart[]): number {
     const catalog = getCatalogPart(part.catalogId)
     if (catalog.kind === 'rotor' || catalog.kind === 'tiltrotor') cd += 0.011
     else if (catalog.kind === 'edf') cd += 0.007
-    else if (catalog.kind === 'cruise') cd += 0.01
+    else if (catalog.kind === 'cruise' || catalog.kind === 'piston') cd += 0.01
+    else if (catalog.kind === 'turbine') cd += 0.011
     else if (catalog.kind === 'wheel') cd += 0.006
     else if (catalog.kind === 'wing') cd += part.folded ? 0.012 : 0.008
     else if (catalog.kind === 'tail') cd += 0.006
     else if (catalog.kind === 'parachute') cd += 0.004
     else if (catalog.kind === 'generator') cd += 0.008
+    else if (catalog.dragCd !== 0) cd += catalog.dragCd * partAreaScale(part)
   }
 
   return clamp(cd, 0.16, 0.92)
@@ -111,15 +122,62 @@ function divide(acc: Vec3, w: number): Vec3 {
 export function figureOfMerit(kind: string): number {
   if (kind === 'edf') return 0.58
   if (kind === 'tiltrotor') return 0.74
+  if (kind === 'turbine') return 0.66
   return 0.7
+}
+
+export function usableFuelKwh(part: PlacedPart): number {
+  const catalog = getCatalogPart(part.catalogId)
+  if (catalog.fuelEnergyKwh <= 0) return 0
+  const chemicalOrStored = catalog.fuelEnergyKwh * partVolumeScale(part)
+  if (catalog.thermalEfficiency > 0 && catalog.thermalEfficiency < 1) {
+    return chemicalOrStored * catalog.thermalEfficiency
+  }
+  return chemicalOrStored
+}
+
+export function takeoffReadiness(twr: number): {
+  id: 'grounded' | 'marginal' | 'ready'
+  label: string
+} {
+  if (twr >= 1.12) return { id: 'ready', label: 'Ready for Takeoff' }
+  if (twr >= 0.95) return { id: 'marginal', label: 'Marginal / Low-Hop Only' }
+  return { id: 'grounded', label: 'Grounded / Underpowered' }
+}
+
+export function balanceCue(report: EngineeringReport): {
+  id: 'balanced' | 'nose' | 'tail' | 'none'
+  label: string
+  offsetCm: number
+} {
+  if (!report.hasThrust) {
+    return { id: 'none', label: 'No thrust', offsetCm: 0 }
+  }
+  const longitudinalCm = (report.cg.z - report.ct.z) * 100
+  const lateralCm = (report.cg.x - report.ct.x) * 100
+  const offsetCm = Math.hypot(longitudinalCm, lateralCm)
+  if (Math.abs(longitudinalCm) < 3 && Math.abs(lateralCm) < 3) {
+    return { id: 'balanced', label: 'Balanced', offsetCm }
+  }
+  if (longitudinalCm >= 0) {
+    return { id: 'nose', label: 'Nose-heavy', offsetCm: Math.abs(longitudinalCm) }
+  }
+  return { id: 'tail', label: 'Tail-heavy', offsetCm: Math.abs(longitudinalCm) }
 }
 
 export function diskAreaForPart(part: PlacedPart): number {
   const catalog = getCatalogPart(part.catalogId)
   if (catalog.diskDiameterM <= 0 || catalog.rotorCount <= 0) return 0
-  if (catalog.kind !== 'rotor' && catalog.kind !== 'tiltrotor' && catalog.kind !== 'edf') return 0
+  if (
+    catalog.kind !== 'rotor' &&
+    catalog.kind !== 'tiltrotor' &&
+    catalog.kind !== 'edf' &&
+    catalog.kind !== 'turbine'
+  ) {
+    return 0
+  }
   const r = catalog.diskDiameterM / 2
-  return Math.PI * r * r * catalog.rotorCount
+  return Math.PI * r * r * catalog.rotorCount * partDiskScale(part)
 }
 
 export function hoverElectricalPowerW(thrustN: number, areaM2: number, fm: number): number {
@@ -134,7 +192,7 @@ export function analyzeVehicle(body: BodyConfig, parts: PlacedPart[]): Engineeri
   const totalMassKg = bodyMass + partsMass
   const weightN = totalMassKg * G
   const cd = estimateCd(body, parts)
-  const frontal = frontalAreaM2(body)
+  const frontal = frontalAreaM2(body, parts)
 
   const cgAcc = emptyVec()
   addWeighted(cgAcc, [bodyCg(body).x, bodyCg(body).y, bodyCg(body).z], bodyMass)
@@ -173,7 +231,10 @@ export function analyzeVehicle(body: BodyConfig, parts: PlacedPart[]): Engineeri
     }
     if (catalog.kind === 'generator') {
       generatorKw += catalog.continuousPowerKw
-      fuelEnergyKwh += catalog.fuelEnergyKwh
+      fuelEnergyKwh += usableFuelKwh(part)
+    }
+    if (catalog.kind === 'fueltank') {
+      fuelEnergyKwh += usableFuelKwh(part)
     }
     if (catalog.kind === 'wing') {
       const area = wingAreaM2(part)
@@ -182,10 +243,15 @@ export function analyzeVehicle(body: BodyConfig, parts: PlacedPart[]): Engineeri
       addWeighted(clAcc, part.position, area)
       clWeight += area
     }
-    if (catalog.kind === 'cruise') {
+    if (catalog.kind === 'cruise' || catalog.kind === 'piston') {
       maxForwardThrustN += catalog.maxThrustN
     }
-    if (catalog.kind === 'rotor' || catalog.kind === 'tiltrotor' || catalog.kind === 'edf') {
+    if (
+      catalog.kind === 'rotor' ||
+      catalog.kind === 'tiltrotor' ||
+      catalog.kind === 'edf' ||
+      catalog.kind === 'turbine'
+    ) {
       maxVerticalThrustN += catalog.maxThrustN
       continuousLiftPowerKw += catalog.continuousPowerKw
       peakLiftPowerKw += catalog.peakPowerKw
@@ -194,7 +260,7 @@ export function analyzeVehicle(body: BodyConfig, parts: PlacedPart[]): Engineeri
       liftUnits.push({ thrustN: catalog.maxThrustN, area, fm: figureOfMerit(catalog.kind) })
       addWeighted(ctAcc, part.position, catalog.maxThrustN)
       ctWeight += catalog.maxThrustN
-      if (catalog.kind === 'tiltrotor' || catalog.kind === 'edf') {
+      if (catalog.kind === 'tiltrotor' || catalog.kind === 'edf' || catalog.kind === 'turbine') {
         maxForwardThrustN += catalog.maxThrustN * 0.92
       }
     }
@@ -358,28 +424,31 @@ export function analyzeVehicle(body: BodyConfig, parts: PlacedPart[]): Engineeri
       id: 'energy',
       level: 'fail',
       label: 'No energy storage',
-      detail: 'Place a battery pack or range extender.',
+      detail: 'Place a battery pack, fuel tank, or range extender.',
     })
-  } else if (hoverPowerKw > batteryPeakKw + generatorKw && hoverPowerKw > 0) {
+  } else if (hoverPowerKw > batteryPeakKw + generatorKw && hoverPowerKw > 0 && fuelEnergyKwh <= 0) {
     checks.push({
       id: 'energy',
       level: 'fail',
       label: 'Battery peak discharge is too low for hover',
       detail: `${(batteryPeakKw + generatorKw).toFixed(1)} kW available vs ${hoverPowerKw.toFixed(1)} kW hover.`,
     })
-  } else if (hoverPowerKw > batteryContKw + generatorKw && hoverPowerKw > 0) {
+  } else if (hoverPowerKw > batteryContKw + generatorKw && hoverPowerKw > 0 && fuelEnergyKwh <= 0) {
     checks.push({
       id: 'energy',
       level: 'warn',
       label: 'Hover sits above continuous battery C-rate',
       detail: `${(batteryContKw + generatorKw).toFixed(1)} kW continuous vs ${hoverPowerKw.toFixed(1)} kW hover.`,
     })
-  } else if (batteryEnergyKwh > 0) {
+  } else if (batteryEnergyKwh > 0 || fuelEnergyKwh > 0) {
     checks.push({
       id: 'energy',
       level: 'ok',
-      label: 'Energy pack covers the hover bus',
-      detail: `${batteryEnergyKwh.toFixed(1)} kWh installed, ${batteryContKw.toFixed(0)} kW continuous.`,
+      label: fuelEnergyKwh > batteryEnergyKwh ? 'Fuel energy covers the flight bus' : 'Energy pack covers the hover bus',
+      detail:
+        fuelEnergyKwh > 0
+          ? `${fuelEnergyKwh.toFixed(1)} kWh usable fuel, ${batteryEnergyKwh.toFixed(1)} kWh battery.`
+          : `${batteryEnergyKwh.toFixed(1)} kWh installed, ${batteryContKw.toFixed(0)} kW continuous.`,
     })
   }
 

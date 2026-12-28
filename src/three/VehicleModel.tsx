@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
-import { buildVehicleGroup, setTiltOnVehicle, spinVehicle } from './geometry'
-import type { BodyConfig, PlacedPart } from '../types'
+import { buildVehicleGroup, setLampBoost, setTiltOnVehicle, spinVehicle } from './geometry'
+import type { BodyConfig, PlacedPart, ShellMode } from '../types'
 
 interface Props {
   body: BodyConfig
@@ -11,6 +11,10 @@ interface Props {
   tiltDeg?: number
   rotorSpin?: number
   wheelSpin?: number
+  placing?: boolean
+  brake?: number
+  throttle?: number
+  shellMode?: ShellMode
   onSelectPart?: (id: string) => void
   onBodyClick?: (point: THREE.Vector3, normal: THREE.Vector3) => void
 }
@@ -22,10 +26,17 @@ export function VehicleModel({
   tiltDeg = 90,
   rotorSpin = 0,
   wheelSpin = 0,
+  placing = false,
+  brake = 0,
+  throttle = 0,
+  shellMode = 'solid',
   onSelectPart,
   onBodyClick,
 }: Props) {
-  const group = useMemo(() => buildVehicleGroup(body, parts, { glass: true }), [body, parts])
+  const group = useMemo(
+    () => buildVehicleGroup(body, parts, { glass: true, shellMode }),
+    [body, parts, shellMode],
+  )
   const spinRef = useRef({ rotor: 0, wheel: 0 })
 
   useEffect(() => {
@@ -46,6 +57,7 @@ export function VehicleModel({
       if (!mesh.isMesh) return
       const material = mesh.material as THREE.MeshStandardMaterial
       if (!material || !('emissive' in material)) return
+      if (mesh.userData.lamp) return
       const selected = mesh.userData.instanceId && mesh.userData.instanceId === selectedId
       material.emissive = new THREE.Color(selected ? '#3ee0c5' : '#000000')
       material.emissiveIntensity = selected ? 0.35 : 0
@@ -54,6 +66,7 @@ export function VehicleModel({
 
   useFrame((_, dt) => {
     setTiltOnVehicle(group, tiltDeg)
+    setLampBoost(group, brake, throttle)
     if (rotorSpin !== 0 || wheelSpin !== 0) {
       spinRef.current.rotor = rotorSpin
       spinRef.current.wheel = wheelSpin
@@ -67,7 +80,7 @@ export function VehicleModel({
       onPointerDown={(event: { stopPropagation: () => void; point: THREE.Vector3; face?: THREE.Face | null; object: THREE.Object3D }) => {
         event.stopPropagation()
         const id = event.object.userData.instanceId as string | undefined
-        if (id && onSelectPart) {
+        if (id && onSelectPart && !placing) {
           onSelectPart(id)
           return
         }

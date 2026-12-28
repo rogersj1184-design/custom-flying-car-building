@@ -3,13 +3,14 @@ import { BODY_MATERIALS, BODY_STYLES } from './data/bodies'
 import { CATALOG, getCatalogPart } from './data/catalog'
 import { PRESETS } from './data/presets'
 import { exportVehicleObj, exportVehicleStl } from './export/exporters'
-import { analyzeVehicle, bodyMassKg, estimateCd } from './physics/engineering'
+import { SCALE_MAX, SCALE_MIN, partAreaScale, partScaleXYZ, partUniformScale } from './data/scale'
+import { analyzeVehicle, balanceCue, bodyMassKg, estimateCd, partMassKg, takeoffReadiness, usableFuelKwh } from './physics/engineering'
 import { parseBuildJson } from './storage/builds'
 import { useVehicleStore } from './store/vehicleStore'
 import { GarageCanvas } from './three/GarageCanvas'
 import { placeDroppedPart } from './three/garageDrop'
 import { TestCanvas, type HudSnapshot } from './three/TestCanvas'
-import type { PartCategory } from './types'
+import type { PartCategory, ShellMode } from './types'
 import { CfdGuide } from './ui/CfdGuide'
 import { TouchControls } from './ui/TouchControls'
 import './App.css'
@@ -19,6 +20,14 @@ const CATEGORIES: { id: PartCategory; label: string }[] = [
   { id: 'energy', label: 'Energy' },
   { id: 'road', label: 'Road' },
   { id: 'aero', label: 'Aero' },
+  { id: 'body', label: 'Body' },
+  { id: 'interior', label: 'Interior' },
+]
+
+const SHELL_MODES: { id: ShellMode; label: string }[] = [
+  { id: 'solid', label: 'Solid' },
+  { id: 'xray', label: 'X-Ray' },
+  { id: 'cutaway', label: 'Cutaway' },
 ]
 
 function Slider({
@@ -63,6 +72,8 @@ export default function App() {
   const store = useVehicleStore()
   const refreshSaved = useVehicleStore((s) => s.refreshSaved)
   const report = useMemo(() => analyzeVehicle(store.body, store.parts), [store.body, store.parts])
+  const readiness = takeoffReadiness(report.twr)
+  const balance = balanceCue(report)
   const selected = store.parts.find((part) => part.instanceId === store.selectedPartId) ?? null
   const selectedCatalog = selected ? getCatalogPart(selected.catalogId) : null
   const [category, setCategory] = useState<PartCategory>('propulsion')
@@ -270,6 +281,7 @@ export default function App() {
                 <button
                   key={item.id}
                   type="button"
+                  data-testid={`category-${item.id}`}
                   className={category === item.id ? 'active' : ''}
                   onClick={() => setCategory(item.id)}
                 >
@@ -300,13 +312,19 @@ export default function App() {
                     {part.maxThrustN > 0 ? ` · ${(part.maxThrustN / 9.80665).toFixed(0)} kgf` : ''}
                     {part.peakPowerKw > 0 ? ` · ${part.peakPowerKw} kW pk` : ''}
                     {part.energyDensityWhKg > 0 ? ` · ${part.energyDensityWhKg} Wh/kg` : ''}
+                    {part.kind === 'fueltank'
+                      ? ` · ${(part.fuelEnergyKwh * part.thermalEfficiency).toFixed(0)} kWh usable`
+                      : ''}
+                    {part.category === 'body'
+                      ? ` · Cd ${part.dragCd >= 0 ? '+' : ''}${part.dragCd.toFixed(3)}`
+                      : ''}
                   </small>
                 </button>
               ))}
             </div>
             <p className="hint">
               {store.catalogId
-                ? 'Click the body to snap the selected part. Drag from the catalog also works.'
+                ? 'Click the chassis or a placed part to snap. Overlaps are blocked. Interior parts snap inside the hull.'
                 : 'Select a catalog part, then click the vehicle. Mirror places a left/right pair.'}
             </p>
             {store.saved.length > 0 ? (
@@ -338,15 +356,58 @@ export default function App() {
             }}
           >
             <GarageCanvas />
+            <div className={`twr-meter ${readiness.id}`} data-testid="twr-meter">
+              <div className="twr-meter-top">
+                <b>T/W {report.twr.toFixed(2)}</b>
+                <span>{readiness.label}</span>
+              </div>
+              <div className="twr-bar">
+                <i style={{ width: `${Math.min(100, (report.twr / 1.4) * 100)}%` }} />
+              </div>
+              <small>
+                {report.hoverTimeMin.toFixed(1)} min flight · {report.usableEnergyKwh.toFixed(1)} kWh usable
+              </small>
+              <b className={`balance-cue ${balance.id}`} data-testid="balance-cue">
+                {balance.id === 'none'
+                  ? balance.label
+                  : `${balance.label} · ${balance.offsetCm.toFixed(0)} cm`}
+              </b>
+            </div>
+            {store.placementNotice || store.preview?.blocked ? (
+              <div className="placement-banner" data-testid="placement-blocked">
+                {store.placementNotice ?? store.preview?.reason}
+              </div>
+            ) : null}
             <div className="viewport-tools">
+              <button
+                type="button"
+                data-testid="toggle-balance"
+                className={store.showBalance ? 'active' : ''}
+                onClick={() => store.setShowBalance(!store.showBalance)}
+              >
+                Balance
+              </button>
               <label className="toggle">
                 <input
                   type="checkbox"
                   checked={store.showMarkers}
                   onChange={(event) => store.setShowMarkers(event.target.checked)}
                 />
-                Markers
+                CL
               </label>
+              <div className="chip-row shell-modes">
+                {SHELL_MODES.map((mode) => (
+                  <button
+                    key={mode.id}
+                    type="button"
+                    data-testid={`shell-${mode.id}`}
+                    className={store.shellMode === mode.id ? 'active' : ''}
+                    onClick={() => store.setShellMode(mode.id)}
+                  >
+                    {mode.label}
+                  </button>
+                ))}
+              </div>
               <span className="legend"><i className="cg" />CG <i className="ct" />CT <i className="cl" />CL</span>
               <input
                 className="name-input"
@@ -356,11 +417,16 @@ export default function App() {
             </div>
           </main>
 
-          <aside className={`panel right ${panel === 'metrics' || panel === 'inspect' ? 'show' : ''}`}>
+          <aside
+            className={`panel right ${panel === 'metrics' || panel === 'inspect' ? 'show' : ''} ${
+              panel === 'inspect' ? 'show-inspect' : ''
+            } ${panel === 'metrics' ? 'show-metrics' : ''}`}
+          >
+            <div className="panel-metrics-block">
             <h2>Live engineering</h2>
             <div className="metrics" data-testid="metrics-panel">
               <Metric label="Total mass" value={`${report.totalMassKg.toFixed(1)} kg`} sub={`${report.totalMassLb.toFixed(0)} lb`} />
-              <Metric label="TWR" value={report.twr.toFixed(2)} sub={report.twr >= 1 ? 'VTOL capable' : 'Needs runway'} />
+              <Metric label="TWR" value={report.twr.toFixed(2)} sub={readiness.label} />
               <Metric label="Cd" value={report.cd.toFixed(3)} sub={`${report.frontalAreaM2.toFixed(2)} m² frontal`} />
               <Metric
                 label="Disk loading"
@@ -385,6 +451,8 @@ export default function App() {
                 </div>
               ))}
             </div>
+            </div>
+            <div className="panel-inspect-block">
             <h2>Part inspector</h2>
             {selected && selectedCatalog ? (
               <div className="inspector" data-testid="part-inspector">
@@ -396,16 +464,36 @@ export default function App() {
                 </p>
                 <p className="hint">{selectedCatalog.description}</p>
                 <ul>
-                  <li>Mass {selectedCatalog.massKg} kg</li>
                   <li>
-                    Max thrust {(selectedCatalog.maxThrustN / 9.80665).toFixed(1)} kgf /{' '}
-                    {selectedCatalog.maxThrustN.toFixed(0)} N
+                    Mass {partMassKg(selected).toFixed(1)} kg
+                    {partUniformScale(selected) !== 1
+                      ? ` · catalog ${selectedCatalog.massKg} kg`
+                      : ''}
                   </li>
-                  <li>
-                    Power {selectedCatalog.continuousPowerKw} kW cont / {selectedCatalog.peakPowerKw} kW peak
-                  </li>
+                  {selectedCatalog.category === 'body' ? (
+                    <li>
+                      Aero Cd {selectedCatalog.dragCd >= 0 ? '+' : ''}
+                      {(selectedCatalog.dragCd * partAreaScale(selected)).toFixed(3)}
+                    </li>
+                  ) : (
+                    <>
+                      <li>
+                        Max thrust {(selectedCatalog.maxThrustN / 9.80665).toFixed(1)} kgf /{' '}
+                        {selectedCatalog.maxThrustN.toFixed(0)} N
+                      </li>
+                      <li>
+                        Power {selectedCatalog.continuousPowerKw} kW cont / {selectedCatalog.peakPowerKw} kW peak
+                      </li>
+                    </>
+                  )}
                   {selectedCatalog.energyDensityWhKg > 0 ? (
                     <li>Energy density {selectedCatalog.energyDensityWhKg} Wh/kg</li>
+                  ) : null}
+                  {selectedCatalog.kind === 'fueltank' ? (
+                    <li>
+                      Usable fuel {usableFuelKwh(selected).toFixed(1)} kWh after{' '}
+                      {(selectedCatalog.thermalEfficiency * 100).toFixed(0)}% thermal efficiency
+                    </li>
                   ) : null}
                 </ul>
                 <Slider
@@ -445,6 +533,19 @@ export default function App() {
                   }
                 />
                 <Slider
+                  label="Pitch"
+                  value={selected.rotation[0]}
+                  min={-180}
+                  max={180}
+                  step={1}
+                  suffix="°"
+                  onChange={(pitch) =>
+                    store.updatePart(selected.instanceId, {
+                      rotation: [pitch, selected.rotation[1], selected.rotation[2]],
+                    })
+                  }
+                />
+                <Slider
                   label="Yaw"
                   value={selected.rotation[1]}
                   min={-180}
@@ -456,6 +557,61 @@ export default function App() {
                       rotation: [selected.rotation[0], yaw, selected.rotation[2]],
                     })
                   }
+                />
+                <Slider
+                  label="Roll"
+                  value={selected.rotation[2]}
+                  min={-180}
+                  max={180}
+                  step={1}
+                  suffix="°"
+                  onChange={(roll) =>
+                    store.updatePart(selected.instanceId, {
+                      rotation: [selected.rotation[0], selected.rotation[1], roll],
+                    })
+                  }
+                />
+                <Slider
+                  label="Scale"
+                  value={partUniformScale(selected)}
+                  min={SCALE_MIN}
+                  max={SCALE_MAX}
+                  step={0.05}
+                  suffix="x"
+                  onChange={(scale) =>
+                    store.updatePart(selected.instanceId, {
+                      scaleX: scale,
+                      scaleY: scale,
+                      scaleZ: scale,
+                    })
+                  }
+                />
+                <Slider
+                  label="Scale X"
+                  value={partScaleXYZ(selected)[0]}
+                  min={SCALE_MIN}
+                  max={SCALE_MAX}
+                  step={0.05}
+                  suffix="x"
+                  onChange={(scaleX) => store.updatePart(selected.instanceId, { scaleX })}
+                />
+                <Slider
+                  label="Scale Y"
+                  value={partScaleXYZ(selected)[1]}
+                  min={SCALE_MIN}
+                  max={SCALE_MAX}
+                  step={0.05}
+                  suffix="x"
+                  onChange={(scaleY) => store.updatePart(selected.instanceId, { scaleY })}
+                />
+                <Slider
+                  label="Scale Z"
+                  value={partScaleXYZ(selected)[2]}
+                  min={SCALE_MIN}
+                  max={SCALE_MAX}
+                  step={0.05}
+                  suffix="x"
+                  onChange={(scaleZ) => store.updatePart(selected.instanceId, { scaleZ })}
                 />
                 {selectedCatalog.kind === 'wing' ? (
                   <>
@@ -492,8 +648,9 @@ export default function App() {
                 </button>
               </div>
             ) : (
-              <p className="hint">Click a placed part to inspect mass, thrust, power, and pose.</p>
+              <p className="hint">Click a placed part to inspect mass, pose, and scale.</p>
             )}
+            </div>
           </aside>
         </div>
       ) : (
